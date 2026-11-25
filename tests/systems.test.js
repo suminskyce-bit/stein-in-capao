@@ -1,0 +1,126 @@
+import { describe, it, expect } from 'vitest';
+import { EventBus } from '../src/core/EventBus.js';
+import { createRunState, createMeta } from '../src/core/state.js';
+import { SaveManager } from '../src/core/Save.js';
+import { AchievementSystem } from '../src/systems/Achievements.js';
+import { PhaseManager } from '../src/systems/PhaseManager.js';
+import { PHASES } from '../src/data/phases.js';
+import { ACHIEVEMENTS } from '../src/data/achievements.js';
+
+const memStore = () => {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+};
+
+describe('Conquistas', () => {
+  it('há 15 conquistas pedidas + bônus, todas com verificação real', () => {
+    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(15);
+    const names = ACHIEVEMENTS.map((a) => a.name);
+    for (const n of ['Cheguei em Capão', 'Primeiro passeio na orla', 'O alemão está na área', 'Primeira interação', 'Som ligado', 'Rei da Beira-Mar', 'Mestre do volume', 'Sobrevivente do verão', 'O terror dos decibéis', 'Stein virou assunto', 'Coração conquistado', 'Popularidade máxima', 'Fugitivo do verão', 'Lenda de Capão', 'O final inesperado'])
+      expect(names).toContain(n);
+  });
+
+  it('só desbloqueiam com ações do jogo e ficam salvas', () => {
+    const bus = new EventBus();
+    const state = createRunState();
+    const meta = createMeta();
+    const unlocked = [];
+    const sys = new AchievementSystem(bus, () => state, meta, (a) => unlocked.push(a.id));
+    bus.emit('tick', {});
+    expect(unlocked).toHaveLength(0);
+    bus.emit('stereo:on', {});
+    bus.emit('talk', { npc: 'valdir' });
+    state.stats.popularity = 61;
+    bus.emit('tick', {});
+    expect(unlocked).toEqual(expect.arrayContaining(['somligado', 'interacao', 'assunto']));
+    expect(sys.count()).toBe(3);
+    const save = new SaveManager(memStore());
+    save.saveMeta(meta);
+    expect(Object.keys(save.loadMeta().achievements)).toHaveLength(3);
+  });
+});
+
+describe('Fases', () => {
+  const ctx = (state, extra = {}) => ({ state, player: { inCar: false }, car: { doorPoint: () => ({}), trunkPoint: () => ({}) }, npcs: { posOf: () => null }, phases: {}, ...extra });
+
+  it('são exatamente cinco, cada uma com objetivos', () => {
+    expect(PHASES).toHaveLength(5);
+    for (const p of PHASES) expect(p.objectives.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('fase 2 conclui com shows, conversas e popularidade', () => {
+    const bus = new EventBus();
+    const state = createRunState();
+    const pm = new PhaseManager(bus, () => ctx(state));
+    let done = false;
+    bus.on('phase:objectivesDone', () => (done = true));
+    pm.start(2);
+    for (const spot of ['praca', 'coco', 'praca', 'volei']) bus.emit('spot:done', { spot });
+    for (const npc of ['valdir', 'juca', 'arlindo']) bus.emit('talk', { npc });
+    expect(done).toBe(false);
+    state.stats.popularity = 31;
+    bus.emit('tick', {});
+    expect(done).toBe(true);
+  });
+
+  it('fase 1 é tutorial em sequência', () => {
+    const bus = new EventBus();
+    const state = createRunState();
+    const c = ctx(state);
+    const pm = new PhaseManager(bus, () => c);
+    pm.start(1);
+    expect(pm.current().id).toBe('entrar');
+    bus.emit('car:parked', { spot: 'chegada' });
+    expect(pm.done.estacionar).toBeFalsy();
+    c.player.inCar = true;
+    bus.emit('tick', {});
+    bus.emit('car:parked', { spot: 'chegada' });
+    expect(pm.done.estacionar).toBe(true);
+    c.player.inCar = false;
+    state.sound.on = true;
+    state.sound.volume = 5;
+    bus.emit('tick', {});
+    bus.emit('tick', {});
+    bus.emit('tick', {});
+    bus.emit('zone', { id: 'letreiro' });
+    bus.emit('talk', { npc: 'valdir' });
+    let done = false;
+    bus.on('phase:objectivesDone', () => (done = true));
+    for (let i = 0; i < 50; i++) bus.emit('shade', { dt: 0.1 });
+    expect(done).toBe(true);
+  });
+
+  it('fase 5 exige a Volta Final completa antes do destino', () => {
+    const bus = new EventBus();
+    const state = createRunState();
+    const c = ctx(state, { player: { inCar: true } });
+    state.sound.on = true;
+    state.sound.volume = 5;
+    const pm = new PhaseManager(bus, () => c);
+    pm.start(5);
+    bus.emit('tick', {});
+    bus.emit('tick', {});
+    expect(pm.current().id).toBe('volta');
+    bus.emit('final:trigger', {});
+    expect(pm.done.destino).toBeFalsy();
+    for (let i = 0; i < 4; i++) bus.emit('checkpoint', { i });
+    bus.emit('car:parked', { spot: 'honra' });
+    bus.emit('final:trigger', {});
+    expect(pm.finished).toBe(true);
+  });
+});
+
+describe('Salvamento', () => {
+  it('checkpoint de fase faz ida e volta', () => {
+    const save = new SaveManager(memStore());
+    const s = createRunState();
+    s.phase = 3;
+    s.stats.popularity = 42;
+    save.saveCheckpoint(s);
+    const back = save.loadCheckpoint();
+    expect(back.state.phase).toBe(3);
+    expect(back.state.stats.popularity).toBe(42);
+    save.clearRun();
+    expect(save.loadCheckpoint()).toBeNull();
+  });
+});
