@@ -62,6 +62,8 @@ export class Game {
     this.save = new SaveManager();
     this.meta = this.save.loadMeta();
     this.input = new Input(this.canvas);
+    // celular: começa na qualidade leve
+    if (this.input.isTouch && !this.meta.settings.qualityChosen) this.meta.settings.quality = 'baixa';
     this.audio = new AudioEngine();
 
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' }));
@@ -148,6 +150,7 @@ export class Game {
 
   setSetting(k, v) {
     this.meta.settings[k] = v;
+    if (k === 'quality') this.meta.settings.qualityChosen = true;
     this.save.saveMeta(this.meta);
     if (k === 'volume') this.audio.setMasterVolume(v);
     if (k === 'quality') this.applyQuality();

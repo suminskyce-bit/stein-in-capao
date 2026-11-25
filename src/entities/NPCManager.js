@@ -269,7 +269,7 @@ export class NPCManager {
     for (const n of this.list) {
       if (!n.active) continue;
       const dCam = Math.hypot(n.x - camPos.x, n.z - camPos.z);
-      const near = dCam < 85;
+      const near = dCam < (g.meta?.settings.quality === 'baixa' ? 55 : 85);
       n.group.visible = near || n.staged;
       const castNow = dCam < 32 || n.staged;
       if (n.castShadow !== castNow) {
