@@ -64,7 +64,7 @@ src/
   ui/        HUD, minimapa, menus, diálogos, minigames, balões, controles mobile
   data/      fases, conquistas, diálogos, personagens, finais, falas
 tests/       testes unitários (Vitest)
-scripts/     e2e.mjs (playthrough no navegador)
+scripts/     e2e.mjs (playthrough no navegador — requer `npm i -D playwright`)
 ```
 
 ## Rodar localmente
