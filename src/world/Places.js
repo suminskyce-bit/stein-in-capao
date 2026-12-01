@@ -3,6 +3,7 @@ import { X, PLACES, ALLEYS } from './layout.js';
 import { MASK } from './Colliders.js';
 import { makeCanvas, toTexture, signTexture, facadeTexture, FACADE_STYLES } from './textures.js';
 import { rng } from '../core/util.js';
+import { buildKombi } from '../entities/kombi.js';
 import { logoTexture, crestTexture, teamPhotoTexture, lovedPhotoTexture } from './brand.js';
 
 export { logoTexture };
@@ -272,46 +273,7 @@ export class Places {
 
   // --------------------------------------------------------- Kombi do César
   buildKombi() {
-    const g = new THREE.Group();
-    const white = std('#f4f2ec', { metalness: 0.2, roughness: 0.4 });
-    const blue = std('#2a7ab8', { metalness: 0.2, roughness: 0.4 });
-    const low = new THREE.Mesh(box, blue);
-    low.scale.set(1.75, 0.9, 4.3);
-    low.position.y = 0.75;
-    const up = new THREE.Mesh(box, white);
-    up.scale.set(1.72, 0.95, 4.2);
-    up.position.y = 1.65;
-    const front = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), white);
-    front.scale.set(0.97, 0.45, 0.35);
-    front.rotation.x = Math.PI / 2;
-    front.position.set(0, 1.3, 2.15);
-    g.add(low, up, front);
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.55), this.mats.glass);
-    win.position.set(0, 1.75, 2.12);
-    g.add(win);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.6), new THREE.MeshStandardMaterial({ map: signTexture('DETERGENTES DO CÉSAR', { bg: '#ffd23f', fg: '#1d3557', w: 1024, h: 128, size: 64 }) }));
-    sign.position.set(0.9, 1.65, 0);
-    sign.rotation.y = Math.PI / 2;
-    const sign2 = sign.clone();
-    sign2.position.x = -0.9;
-    sign2.rotation.y = -Math.PI / 2;
-    g.add(sign, sign2);
-    for (const sx of [1, -1])
-      for (const z of [1.4, -1.4]) {
-        const w = new THREE.Mesh(cyl, std('#151515'));
-        w.scale.set(0.62, 0.22, 0.62);
-        w.rotation.z = Math.PI / 2;
-        w.position.set(sx * 0.85, 0.32, z);
-        g.add(w);
-      }
-    // caixas de som no teto (pra fazer o som mais alto de Capão)
-    for (const sx of [-0.5, 0.5]) {
-      const spk = new THREE.Mesh(box, std('#111'));
-      spk.scale.set(0.7, 0.6, 0.7);
-      spk.position.set(sx, 2.45, -1);
-      g.add(spk);
-    }
-    g.traverse((o) => o.isMesh && (o.castShadow = true));
+    const g = buildKombi({ glass: this.mats.glass });
     g.position.set(-17.6, 0, -176);
     g.rotation.y = -2.0944;
     this.scene.add(g);

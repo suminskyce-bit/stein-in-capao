@@ -2,7 +2,7 @@
 // quadros da sala do CEO. Ficam em public/photos.
 const BASE = import.meta.env?.BASE_URL || '/';
 
-export const AVATARS = new Set(['stein', 'whisky', 'giovani', 'caletti', 'alisson', 'felipe', 'pereira', 'luiz', 'lucas', 'rabelinni']);
+export const AVATARS = new Set(['suminsky', 'stein', 'whisky', 'giovani', 'caletti', 'alisson', 'felipe', 'pereira', 'luiz', 'lucas', 'rabelinni']);
 
 export const PHOTOS = {
   luiza: `${BASE}photos/luiza.jpg`,

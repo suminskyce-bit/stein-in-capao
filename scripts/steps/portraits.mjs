@@ -17,7 +17,7 @@ export default async ({ page, S, shot, wait }) => {
   const ids = (process.env.IDS || 'stein,erik,suminsky,renan,giovani,derick,sesso,caletti,cesar,alisson,felipe,pereira,luiz,tonho,leandro,lucas,rabelinni,iston,morcego,luana,duda,manu,kelly,ricardao,whisky,jhonny,cadela,monster').split(',');
   const files = [];
   for (const id of ids) {
-    await page.evaluate((id) => {
+    await page.evaluate(([id, yaw]) => {
       const g = window.__STEIN__.game;
       g.mode = 'cutscene';
       g.npcs.hideAll([]);
@@ -33,13 +33,13 @@ export default async ({ page, S, shot, wait }) => {
         d.setVisible(true); d.scripted = true; d.forcePose = 'sit'; d.place(x, z, -Math.PI / 2 + 0.5); h = id === 'monster' ? 3 : 0.35; dist = id === 'monster' ? 9 : 1.2;
       } else {
         const n = g.npcs.get(id);
-        g.npcs.stage(id, x, z, -Math.PI / 2 + 0.4, 'idle');
+        g.npcs.stage(id, x, z, -Math.PI / 2 + yaw, 'idle');
         h = (n.spec.height || 1.7) - 0.1;
         dist = 1.4;
       }
       g.camera.position.set(x - dist, h, z + dist * 0.15);
       g.camera.lookAt(x, h - (id === 'monster' ? 0.5 : 0.08), z);
-    }, id);
+    }, [id, process.env.FRONT ? 0.12 : 0.4]);
     await wait(500);
     const f = `screenshots/p_${id}.png`;
     await page.screenshot({ path: f, clip: { x: 440, y: 120, width: 400, height: 480 } });

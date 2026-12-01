@@ -101,6 +101,21 @@ function faceTexture(f) {
     hairDots(cx - 24, 157, 48, 9, 380, 0.85);
     if (f.beard === 'goatee') hairDots(cx - 13, 180, 26, 28, 420, 0.85);
   }
+  if (f.beard === 'chinstrap') {
+    // bigode ralo + barba fechada só na linha do queixo/maxilar (sem bochecha)
+    hairDots(cx - 22, 158, 44, 6, 260, 0.6);
+    for (let i = 0; i < 1700; i++) {
+      const a = Math.PI * (0.08 + r() * 0.84);
+      const rr = 68 + r() * 14;
+      const px = cx - Math.cos(a) * rr * 0.95;
+      const py = 150 + Math.sin(a) * rr * 0.98;
+      if (py < 178 && Math.abs(px - cx) < 40) continue;
+      const base = new THREE.Color(f.beardColor || f.brow);
+      x.fillStyle = `rgba(${(base.r * 255) | 0},${(base.g * 255) | 0},${(base.b * 255) | 0},${0.55 + r() * 0.4})`;
+      x.fillRect(px, py, 1.7, 1.7);
+    }
+    hairDots(cx - 10, 184, 20, 22, 260, 0.8);
+  }
   // sobrancelhas
   x.strokeStyle = f.brow;
   x.lineCap = 'round';
@@ -214,6 +229,29 @@ function hairGeo(style, hr, seed = 3) {
           const ph = r() * Math.PI * 2;
           blob(th, ph, hr * (0.2 + r() * 0.08), 1, 1, 1, hr * 1.08);
         }
+        break;
+      }
+      case 'curlyTop': {
+        // cacheado volumoso: topo e franja de cachos, laterais baixas, um cachinho caindo na testa
+        cap(0.46, -0.5, 1.02);
+        seg(0.42, 0.58, front + 1.4, front + Math.PI * 2 - 1.4, 1.03);
+        for (let i = 0; i < 100; i++) {
+          const ph = r() * Math.PI * 2;
+          const frontness = Math.max(0, Math.cos(ph - front));
+          // na frente param no alto da testa; atrás e dos lados descem até perto da orelha
+          const th = r() * (0.45 - frontness * 0.2) * Math.PI;
+          blob(th, ph, hr * (0.14 + r() * 0.08), 1, 1, 1, hr * (1.1 + r() * 0.1));
+        }
+        // franja irregular de cachos (uns mais baixos nas têmporas, outros mais altos no meio)
+        for (let i = 0; i < 11; i++) {
+          const off = -1.0 + i * 0.2;
+          blob((0.21 + Math.abs(off) * 0.1 + r() * 0.05) * Math.PI, front + off, hr * (0.1 + r() * 0.05), 1, 1.1, 0.9, hr * (1.06 + r() * 0.05));
+        }
+        const curl = new THREE.TorusGeometry(hr * 0.08, hr * 0.03, 6, 14, Math.PI * 1.6);
+        curl.rotateY(Math.PI / 2 - 0.3);
+        const cp = at(0.3 * Math.PI, front + 0.1, hr * 1.05);
+        curl.translate(cp.x, cp.y - hr * 0.04, cp.z);
+        parts.push(curl);
         break;
       }
       case 'medium': {
@@ -405,10 +443,12 @@ export function buildPerson(spec) {
     const v = add(j.torso, G('suitV' + s, () => {
       const g = new THREE.PlaneGeometry(0.11 * s, 0.22 * s);
       return g;
-    }), mat('#f4f4f2'), false);
+    }), mat(spec.shirt || '#f4f4f2'), false);
     v.position.set(0, dims.torsoLen * 0.78, tr * 0.72);
-    const tie = add(j.torso, G('tie' + s, () => new THREE.BoxGeometry(0.035 * s, 0.24 * s, 0.01)), mat(spec.tie || '#7a1020'), false);
-    tie.position.set(0, dims.torsoLen * 0.7, tr * 0.74);
+    if (spec.tie !== false) {
+      const tie = add(j.torso, G('tie' + s, () => new THREE.BoxGeometry(0.035 * s, 0.24 * s, 0.01)), mat(spec.tie || '#7a1020'), false);
+      tie.position.set(0, dims.torsoLen * 0.7, tr * 0.74);
+    }
     for (const sx of [1, -1]) {
       const lap = add(j.torso, G('lapel' + s, () => new THREE.BoxGeometry(0.05 * s, 0.24 * s, 0.015)), mat(shade(spec.topColor || '#222', 0.8)), false);
       lap.position.set(sx * 0.07 * s, dims.torsoLen * 0.76, tr * 0.7);
@@ -466,7 +506,7 @@ export function buildPerson(spec) {
     }
   }
   if (spec.chain) {
-    const ch = add(j.torso, G('chain' + tr, () => new THREE.TorusGeometry(tr * 0.55, 0.006, 6, 28)), mat(spec.chain, { metalness: 1, roughness: 0.2 }), false);
+    const ch = add(j.torso, G('chain' + tr, () => new THREE.TorusGeometry(tr * 0.46, 0.0035, 5, 32)), mat(spec.chain, { metalness: 1, roughness: 0.2 }), false);
     ch.rotation.x = Math.PI / 2 - 0.55;
     ch.position.set(0, dims.torsoLen - 0.03, tr * 0.25);
   }
@@ -583,6 +623,15 @@ export function buildPerson(spec) {
   }
   if (spec.hair?.tips) add(head, hs === 'wavy' || hs === 'wavyLong' ? wavyTipsGeo(hr, hs === 'wavyLong', spec.seed || 3) : tipsGeo(hr), mat(spec.hair.tips, { roughness: 0.8 }));
   // barba volumosa / cavanhaque
+  if (spec.beard === 'chinstrap') {
+    const bm = mat(spec.beardColor || hairC, { roughness: 0.95 });
+    const g = G('chinstrap' + hr, () => {
+      const b = new THREE.SphereGeometry(hr * 1.015, 22, 6, Math.PI / 2 - 1.45, 2.9, 0.79 * Math.PI, 0.12 * Math.PI);
+      b.scale(0.96, 1.05, 1.04);
+      return b;
+    });
+    add(head, g, bm);
+  }
   if (spec.beard === 'full' || spec.beard === 'goatee') {
     const bm = mat(spec.beardColor || hairC, { roughness: 0.95 });
     if (spec.beard === 'full') {

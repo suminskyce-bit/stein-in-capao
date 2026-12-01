@@ -47,7 +47,9 @@ export const ROMANCE = ['bianca', 'carol', 'julia', 'luana', 'duda', 'manu', 'ro
 export const CAST = [
   {
     id: 'suminsky',
-    spec: { person: true, height: 1.78, skin: '#efc9ad', hair: { style: 'curlyFade', color: '#5a3a22' }, beard: 'goatee', beardColor: '#4a2f1c', eye: '#5b3a22', top: 'suit', topColor: '#1c2433', tie: '#d92b2b', bottom: 'pants', bottomColor: '#1c2433', shoes: '#111', seed: 21 },
+    // pelas fotos: cacheado volumoso castanho-escuro com laterais baixas, sobrancelha grossa, bigode ralo e
+    // barba no contorno do queixo, rosto cheio, boca carnuda, correntinha dourada; de terno escuro, camisa preta, sem gravata
+    spec: { person: true, height: 1.78, skin: '#dcab88', hair: { style: 'curlyTop', color: '#33221a' }, brow: '#1c130e', browW: 8.5, beard: 'chinstrap', beardColor: '#1d140f', eye: '#3a2416', lips: '#cf8a84', mouthW: 19, jaw: 0.14, chain: '#d4af37', top: 'suit', topColor: '#1f2228', shirt: '#121212', tie: false, bottom: 'pants', bottomColor: '#1f2228', shoes: '#111', seed: 21 },
     at: (d, g) => S(g, 'ceo', 'ceo', PI / 2),
     phases: ALL,
     dialog: () => 'suminsky',

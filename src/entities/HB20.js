@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildKombi } from './kombi.js';
 import { extrudeSide, taper } from './cars.js';
 import { grilleTexture, plateTexture, signTexture } from '../world/textures.js';
 import { MASK } from '../world/Colliders.js';
@@ -352,26 +353,8 @@ export class HB20 {
     tg.add(hbTag);
     this.hbParts = [...chassis.children];
 
-    // "skin" da Kombi do César (empréstimo de 2 dias)
-    const kg = (this.kombi = new THREE.Group());
-    const kw = new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: 0.4 });
-    const kb = new THREE.MeshStandardMaterial({ color: '#2a7ab8', roughness: 0.4 });
-    const low = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.8, 4.2), kb);
-    low.position.y = 0.72;
-    const up = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.9, 4.1), kw);
-    up.position.y = 1.56;
-    const kwin = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), glass);
-    kwin.position.set(0, 1.66, 2.06);
-    const ksign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), new THREE.MeshStandardMaterial({ map: signTexture('DETERGENTES DO CÉSAR', { bg: '#ffd23f', fg: '#1d3557', w: 1024, h: 128, size: 64 }) }));
-    ksign.position.set(0.88, 1.56, 0);
-    ksign.rotation.y = Math.PI / 2;
-    const ksign2 = ksign.clone();
-    ksign2.position.x = -0.88;
-    ksign2.rotation.y = -Math.PI / 2;
-    const kspk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.8), black);
-    kspk.position.set(0, 2.25, -1);
-    kg.add(low, up, kwin, ksign, ksign2, kspk);
-    kg.traverse((o) => o.isMesh && (o.castShadow = true));
+    // "skin" da Kombi do César (empréstimo de 2 dias): a mesma Kombi furgão do beco, nas rodas do HB20
+    const kg = (this.kombi = buildKombi({ wheels: false, glass, headMat: this.headMat, tailMat: this.tailMat }));
     kg.visible = false;
     chassis.add(kg);
     this.skin = 'hb20';
