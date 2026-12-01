@@ -2,6 +2,9 @@
 
 > Uma aventura 3D de verão, decibéis e decisões questionáveis na orla de Capão da Canoa (RS).
 
+**▶ Jogar agora: https://stein-in-capao.vercel.app** (no navegador, PC ou celular)  
+**💻 Código no VS Code online: https://vscode.dev/github/suminskyce-bit/stein-in-capao**
+
 Stein — 1,50 m, cabelo alemão liso, conjunto preto, tatuagem no pescoço e um HB20 azul com paredão no porta-malas — chega à Av. Beira-Mar com R$ 250 no bolso e um objetivo: virar **a lenda mais comentada de Capão da Canoa**. Em seis dias ele vai conhecer o CEO da Concolores, ganhar (ou não) um chihuahua, receber o amigo Erik, encarar a Casa do Medo, brigar em becos, fugir da Brigada, ir a festas, treinar com o Felipe Gordinho e decidir o próprio destino.
 
 ## Como jogar
