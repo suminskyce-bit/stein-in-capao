@@ -59,7 +59,7 @@ export const DIALOGUES2 = {
   rabelinni: {
     start: 'a',
     nodes: {
-      a: { who: 'rabelinni', text: 'Yo yo yo... quem tá pisando na minha pizza? É o alemão?', choices: [{ t: 'Oi, Rabelinni! Bonito teu boné.', next: 'b' }, { t: 'Desculpa, eu já tô indo.', end: true }] },
+      a: { who: 'rabelinni', text: 'Yo yo yo... quem tá pisando na minha pizza? É o alemão?', choices: [{ t: 'Oi, Rabelinni! Que cachos, hein.', next: 'b' }, { t: 'Desculpa, eu já tô indo.', end: true }] },
       b: { who: 'rabelinni', text: 'No meu andar, quem fala comigo leva um CONTRAGOLPE no flow! SAI DO MEU ANDAR!', action: 'rabelinniKick', end: true },
     },
   },

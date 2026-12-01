@@ -61,7 +61,7 @@ Os 7 originais (Volta chorando, Coração improvável, Don Juan, Rei dos Decibé
 
 ## Modelos 3D
 
-Tudo é procedural (Three.js). Para trocar o HB20, o Whisky, o Jhonny ou o Whisky Monstro por modelos GLB (ex.: os do Sketchfab indicados no documento), veja [`public/models/README.md`](public/models/README.md) — é só colocar os arquivos e listar no `manifest.json`.
+Tudo é procedural (Three.js), com a aparência do elenco baseada nas fotos de referência do documento (as fotos em si não vão pro jogo). O escudo da Concolores (`public/textures/concolores.png`, sem metadados) aparece no prédio, na recepção, na sala do CEO e nas camisas dos devs. Para trocar o HB20, o Whisky, o Jhonny ou o Whisky Monstro por modelos GLB (ex.: os do Sketchfab indicados no documento), veja [`public/models/README.md`](public/models/README.md) — é só colocar os arquivos e listar no `manifest.json`.
 
 ## Tecnologia
 

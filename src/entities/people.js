@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crestTexture } from '../world/brand.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createJoints, limbGeo, mat, attachProp } from './rig.js';
 import { makeCanvas, toTexture } from '../world/textures.js';
@@ -297,6 +298,7 @@ function tipsGeo(hr) {
   });
 }
 
+const KIT = { crest: null };
 const BUILD = { slim: 0.86, avg: 1, heavy: 1.18, xheavy: 1.32, muscle: 1.14 };
 
 /**
@@ -390,6 +392,29 @@ export function buildPerson(spec) {
         return g;
       }), mat(spec.top2), false);
       st.position.y = dims.torsoLen * (0.35 + i * 0.18);
+    }
+  }
+  if (spec.kit === 'concolores') {
+    // camisa da Concolores: preta, gola V vermelha, filetes verde e amarelo e o escudo no peito
+    const red = mat('#e3161b');
+    const collar = add(j.torso, G('kitCollar' + tr, () => {
+      const g = new THREE.TorusGeometry(tr * 0.52, 0.016, 6, 20);
+      g.scale(1, 0.75, 1);
+      return g;
+    }), red, false);
+    collar.rotation.x = Math.PI / 2 - 0.25;
+    collar.position.set(0, dims.torsoLen - 0.005, tr * 0.12);
+    for (const [sx, col] of [[1, '#1f8a3a'], [-1, '#f5c518']]) {
+      const st = add(j.torso, G('kitSide' + s, () => new THREE.BoxGeometry(0.012, dims.torsoLen * 0.7, 0.012)), mat(col), false);
+      st.position.set(sx * tr * 0.88, dims.torsoLen * 0.5, tr * 0.3);
+    }
+    if (!KIT.crest) KIT.crest = new THREE.MeshBasicMaterial({ map: crestTexture(), transparent: true, alphaTest: 0.3 });
+    const cr = add(j.torso, G('kitCrest' + s, () => new THREE.PlaneGeometry(0.075 * s, 0.1 * s)), KIT.crest, false);
+    cr.position.set(-0.075 * s, dims.torsoLen * 0.72, tr * 0.73);
+    for (const arm of [j.lSh, j.rSh]) {
+      const cuff = add(arm, G('kitCuff' + s, () => new THREE.TorusGeometry(0.05 * s, 0.009, 5, 12)), red, false);
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.y = -dims.upperArm + 0.03;
     }
   }
   if (spec.chain) {

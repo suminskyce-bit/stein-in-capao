@@ -5,8 +5,8 @@ import { makeCanvas, toTexture } from '../world/textures.js';
 import { MASK } from '../world/Colliders.js';
 import { damp, dampAngle, rng, clamp } from '../core/util.js';
 
-// Stein: 1,50 m, cabelo alemão castanho-claro LISO com franja reta, rosto redondo com bochechas e nariz
-// queimados de sol, olhos verde-acinzentados, piercing prata no nariz, bigode e cavanhaque ralos,
+// Stein: 1,50 m, cabelo alemão loiro-escuro LISO com franja reta, rosto redondo com bochechas e nariz
+// queimados de sol, olhos azul-acinzentados, brinco, piercing prata no nariz, bigode e cavanhaque ralos,
 // corrente prata, tatuagem no pescoço e o inseparável conjunto preto.
 
 const SKIN = '#f0c3a6';
@@ -188,7 +188,7 @@ export function buildStein() {
   const shoe = new THREE.MeshStandardMaterial({ color: '#25272c', roughness: 0.6 });
   const sole = new THREE.MeshStandardMaterial({ color: '#61656d', roughness: 0.8 });
   const silver = new THREE.MeshStandardMaterial({ color: '#dfe3e8', metalness: 1, roughness: 0.2 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: '#7a5634', roughness: 0.72, metalness: 0.05 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#8c6a45', roughness: 0.72, metalness: 0.05 });
   const add = (parent, g, m, shadow = true) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = shadow;
@@ -244,7 +244,7 @@ export function buildStein() {
   );
   // olhos verde-acinzentados
   const eyeWhite = new THREE.MeshStandardMaterial({ color: '#f6f3ee', roughness: 0.3 });
-  const irisMat = new THREE.MeshStandardMaterial({ color: '#6c9a88', roughness: 0.25 });
+  const irisMat = new THREE.MeshStandardMaterial({ color: '#7193a6', roughness: 0.25 });
   const pupilMat = new THREE.MeshStandardMaterial({ color: '#0d0f10', roughness: 0.2 });
   const lidMat = new THREE.MeshStandardMaterial({ color: '#efbfa2', roughness: 0.6 });
   j.eyes = [];
@@ -280,6 +280,10 @@ export function buildStein() {
     const ear = add(headGroup, new THREE.SphereGeometry(0.033, 10, 8), noseMat);
     ear.scale.set(0.38, 1, 0.72);
     ear.position.set(sx * hr * 0.92, -0.004, -0.008);
+    if (sx === 1) {
+      const ring = add(headGroup, new THREE.SphereGeometry(0.0055, 8, 6), silver, false);
+      ring.position.set(sx * hr * 0.95, -0.03, 0.004);
+    }
   }
   // boca (abre ao falar / comemorar)
   const mouth = add(headGroup, new THREE.SphereGeometry(0.014, 10, 6), new THREE.MeshStandardMaterial({ color: '#5a1f1f' }), false);

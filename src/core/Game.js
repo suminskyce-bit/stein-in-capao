@@ -2330,6 +2330,8 @@ export class Game {
       phone: () => g.phone,
       places: () => g.places,
       final: () => g.finalTrigger(),
+      quest: (a) => questAction(g, a, false),
+      rats: () => { g.story.run((gg, SS) => ratsQuest(gg, SS)); return true; },
     };
   }
 }

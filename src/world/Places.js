@@ -3,6 +3,9 @@ import { X, PLACES, ALLEYS } from './layout.js';
 import { MASK } from './Colliders.js';
 import { makeCanvas, toTexture, signTexture, facadeTexture, FACADE_STYLES } from './textures.js';
 import { rng } from '../core/util.js';
+import { logoTexture, crestTexture, teamPhotoTexture, lovedPhotoTexture } from './brand.js';
+
+export { logoTexture };
 
 // Estabelecimentos de Capão: fachadas na Beira-Mar + interiores de verdade (salas montadas fora do
 // mapa, com luz própria). Entrar/sair é por porta com fade. Também monta os becos e a Kombi do César.
@@ -13,31 +16,6 @@ const cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 16);
 
 function std(color, o = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...o });
-}
-
-export function logoTexture(w = 1024, h = 256) {
-  const [c, x] = makeCanvas(w, h);
-  x.fillStyle = '#0b1410';
-  x.fillRect(0, 0, w, h);
-  // faixas verde-vermelho-amarelo (garra gaúcha)
-  const cols = ['#1fa64a', '#d92b2b', '#f5c518'];
-  cols.forEach((col, i) => {
-    x.fillStyle = col;
-    x.beginPath();
-    x.arc(h * 0.5 + i * h * 0.22, h * 0.5, h * 0.34, 0, Math.PI * 2);
-    x.globalAlpha = 0.92;
-    x.fill();
-  });
-  x.globalAlpha = 1;
-  x.font = `900 ${h * 0.46}px "Lilita One", Impact, sans-serif`;
-  x.textBaseline = 'middle';
-  const g = x.createLinearGradient(h * 1.2, 0, w, 0);
-  g.addColorStop(0, '#2fbf71');
-  g.addColorStop(0.5, '#ff4b4b');
-  g.addColorStop(1, '#ffd23f');
-  x.fillStyle = g;
-  x.fillText('CONCOLORES', h * 1.25, h * 0.54);
-  return toTexture(c, { repeat: false });
 }
 
 function posterTexture(lines, bg = '#111', fg = '#ffd23f', w = 256, h = 360) {
@@ -67,30 +45,6 @@ export function screenTexture(text, bg = '#06120c', fg = '#39ff88') {
   x.fillText(text, 128, 84);
   x.font = '700 16px monospace';
   x.fillText('CONCOLORES • TIMER', 128, 24);
-  return toTexture(c, { repeat: false });
-}
-
-function photoTexture() {
-  const [c, x] = makeCanvas(160, 200);
-  const g = x.createLinearGradient(0, 0, 0, 200);
-  g.addColorStop(0, '#ffcf9a');
-  g.addColorStop(1, '#ff7aa2');
-  x.fillStyle = g;
-  x.fillRect(0, 0, 160, 200);
-  x.fillStyle = '#3a2418';
-  x.beginPath();
-  x.ellipse(80, 80, 44, 54, 0, 0, Math.PI * 2);
-  x.fill();
-  x.fillStyle = '#f2c6a8';
-  x.beginPath();
-  x.ellipse(80, 88, 30, 38, 0, 0, Math.PI * 2);
-  x.fill();
-  x.fillStyle = '#c23b5b';
-  x.fillRect(40, 140, 80, 60);
-  x.fillStyle = '#fff';
-  x.font = '700 22px "Lilita One", sans-serif';
-  x.textAlign = 'center';
-  x.fillText('Luiza ♥', 80, 190);
   return toTexture(c, { repeat: false });
 }
 
@@ -553,16 +507,21 @@ export class Places {
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), this.timerMat);
       R.add(scr, -3.86, 1.12, -0.6).rotation.y = Math.PI / 2;
       mon.castShadow = true;
-      const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), new THREE.MeshStandardMaterial({ map: photoTexture() }));
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), new THREE.MeshStandardMaterial({ map: lovedPhotoTexture() }));
       R.add(frame, -3.9, 0.98, 0.7).rotation.y = Math.PI / 2 + 0.3;
       R.box(-3.95, 0.98, 0.7, 0.04, 0.3, 0.24, std('#c9a227', { metalness: 0.8 }));
       // cadeira de presidente
       R.box(-4.6, 0.55, 0, 0.7, 0.1, 0.7, std('#111'));
       R.box(-5.0, 1.1, 0, 0.1, 1.1, 0.7, std('#111'));
-      // quadro grande da Concolores
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.2), new THREE.MeshBasicMaterial({ map: logoTexture() }));
-      R.add(q, -6.9, 2.2, 0).rotation.y = Math.PI / 2;
-      R.box(-6.98, 2.2, 0, 0.04, 1.4, 4.6, std('#c9a227', { metalness: 0.7 }));
+      // parede do CEO: a foto do time no centro e o escudo da Concolores dos dois lados
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.95), new THREE.MeshBasicMaterial({ map: teamPhotoTexture() }));
+      R.add(q, -6.9, 2.0, 0).rotation.y = Math.PI / 2;
+      R.box(-6.98, 2.0, 0, 0.04, 2.15, 2.8, std('#c9a227', { metalness: 0.7 }));
+      for (const z of [-2.6, 2.6]) {
+        const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.26), new THREE.MeshBasicMaterial({ map: crestTexture('#0f1d17'), transparent: true }));
+        R.add(cr, -6.9, 2.1, z).rotation.y = Math.PI / 2;
+        R.box(-6.98, 2.1, z, 0.04, 1.36, 1.05, std('#c9a227', { metalness: 0.7 }));
+      }
       // sofá e caminha dos cachorros
       R.box(3.5, 0.4, 4.6, 3, 0.8, 1, std('#6b2737'), true);
       const bed = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 8, 16), std('#d65db1'));

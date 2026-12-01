@@ -6,7 +6,7 @@ import { MASK } from '../world/Colliders.js';
 // Whisky e o WHISKY MONSTRO. Frente = +z. Anda, trota, senta, pula, late e abana o rabo.
 
 const SPECS = {
-  whisky: { scale: 1, fur: '#d9a066', belly: '#f2d3a6', ears: 'big', snout: 0.55, legs: 0.17, tail: 'curl', eye: '#1a1208' },
+  whisky: { scale: 1, fur: '#5e3b26', belly: '#d9b088', ears: 'big', snout: 0.55, legs: 0.17, tail: 'curl', eye: '#1a1208', fluffy: true, bowtie: true },
   cadela: { scale: 0.95, fur: '#f4efe8', belly: '#ffffff', ears: 'big', snout: 0.5, legs: 0.16, tail: 'curl', eye: '#1a1208', bow: '#ff5d8f' },
   jhonny: { scale: 1.15, fur: '#e8c9a0', belly: '#f2dcbc', ears: 'poodle', snout: 0.75, legs: 0.2, tail: 'pom', eye: '#1a1208', curly: true },
   monster: { scale: 9, fur: '#2b1f1a', belly: '#4a332a', ears: 'big', snout: 0.8, legs: 0.2, tail: 'spike', eye: '#ff2a1a', monster: true },
@@ -80,6 +80,51 @@ export function buildDog(kind = 'whisky') {
     ears.push(ear);
   }
   if (sp.curly) add(head, new THREE.SphereGeometry(0.06, 8, 6), fur, 0, 0.11, 0.02);
+  if (sp.fluffy) {
+    // chihuahua de pelo longo: franja nas orelhas, peitoral claro, sobrancelhas caramelo e rabo-pluma
+    const tuft = m(sp.belly);
+    for (const [i, ear] of ears.entries()) {
+      const sx = i === 0 ? 1 : -1;
+      const f = add(ear, new THREE.SphereGeometry(0.028, 8, 6), fur, sx * 0.03, 0.06, -0.005);
+      f.scale.set(0.7, 1.6, 0.6);
+      const f2 = add(ear, new THREE.SphereGeometry(0.02, 8, 6), tuft, sx * 0.034, 0.03, 0);
+      f2.scale.set(0.6, 1.3, 0.5);
+    }
+    for (const sx of [1, -1]) add(head, new THREE.SphereGeometry(0.009, 6, 4), tuft, sx * 0.035, 0.088, 0.085);
+    const ruff = add(body, new THREE.SphereGeometry(0.06, 10, 8), tuft, 0, bodyY + 0.0, 0.12);
+    ruff.scale.set(1.05, 1.15, 0.8);
+  }
+  if (sp.bowtie) {
+    // gravatinha borboleta xadrez vermelha
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#c8102e';
+    cx.fillRect(0, 0, 32, 32);
+    cx.fillStyle = 'rgba(20,70,30,0.8)';
+    for (let k = 0; k < 32; k += 8) {
+      cx.fillRect(k, 0, 3, 32);
+      cx.fillRect(0, k, 32, 3);
+    }
+    cx.fillStyle = 'rgba(255,255,255,0.7)';
+    for (let k = 4; k < 32; k += 8) {
+      cx.fillRect(k, 0, 1, 32);
+      cx.fillRect(0, k, 32, 1);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const bm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });
+    const tie = new THREE.Group();
+    tie.position.set(0, bodyY + 0.035, 0.175);
+    body.add(tie);
+    for (const sx of [1, -1]) {
+      const w = add(tie, new THREE.ConeGeometry(0.022, 0.04, 4), bm, sx * 0.022, 0, 0);
+      w.rotation.z = sx * Math.PI / 2;
+      w.scale.set(1, 1, 0.45);
+    }
+    add(tie, new THREE.SphereGeometry(0.01, 6, 4), bm, 0, 0, 0.004);
+    add(tie, new THREE.SphereGeometry(0.006, 6, 4), m('#ffffff', { roughness: 0.3 }), 0, 0, 0.012);
+  }
   if (sp.bow) {
     const bow = add(head, new THREE.TorusGeometry(0.02, 0.01, 6, 10), m(sp.bow), 0.03, 0.12, 0.03);
     bow.rotation.y = Math.PI / 2;
@@ -117,6 +162,10 @@ export function buildDog(kind = 'whisky') {
   } else {
     const g = new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI * 1.3);
     add(tailRoot, g, fur, 0, 0.05, -0.02).rotation.y = Math.PI / 2;
+  }
+  if (sp.fluffy) {
+    const plume = add(tailRoot, new THREE.SphereGeometry(0.035, 8, 6), fur, 0, 0.1, -0.03);
+    plume.scale.set(0.8, 1.5, 0.8);
   }
   // forma de monstro: espinhos, dentes, garras
   if (sp.monster) {

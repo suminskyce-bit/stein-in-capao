@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { MASK } from '../world/Colliders.js';
 import { X, PLACES, ALLEYS, LANDMARKS } from '../world/layout.js';
 import { ROMANCE } from './cast.js';
 
@@ -96,11 +97,11 @@ async function brownieQuest(g, S) {
   const spot = { x: -50, z: (beco.z0 + beco.z1) / 2 };
   S.quest(id, '🍫 Entregas da Jack Brownies', '3/3 — Cliente misterioso no BECO DA OBRA', '🍫');
   S.mark(id, () => spot);
-  g.npcs.stage('seguranca', spot.x - 1, spot.z, Math.PI / 2, 'idle');
+  g.npcs.stage('misterioso', spot.x - 1, spot.z, Math.PI / 2, 'idle');
   await S.reach(() => spot, 3);
-  const cheirar = await S.talk('seguranca', [
-    ['seguranca', '...'],
-    ['seguranca', 'Diz pro Derick que o "ingrediente especial" chegou na medida certa. E que o Giovani está de olho.'],
+  const cheirar = await S.talk('misterioso', [
+    ['misterioso', '...'],
+    ['misterioso', 'Diz pro Derick que o "ingrediente especial" chegou na medida certa. E que o Giovani está de olho.'],
     ['stein', 'Ingrediente especial? Isso aqui é brownie ou... ?'],
   ], [
     { t: '👃 Cheirar a caixa antes de entregar', v: 'cheirar' },
@@ -110,7 +111,7 @@ async function brownieQuest(g, S) {
     g.state.flags.brownieSuspeito = true;
     await S.scene([['stein', 'Cheiro de chocolate... e de encrenca. Vou guardar isso na memória.']]);
   }
-  const n = g.npcs.get('seguranca');
+  const n = g.npcs.get('misterioso');
   n.staged = false;
   n.active = false;
   n.group.visible = false;
@@ -439,7 +440,14 @@ export async function ratsQuest(g, S) {
     const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.004, 0.2, 4), new THREE.MeshStandardMaterial({ color: '#d99' }));
     tail.position.y = -0.17;
     m.add(tail);
-    const r = { m, x: c.x + (Math.random() - 0.5) * 8, z: c.z + (Math.random() - 0.5) * 8, a: Math.random() * 6, got: false };
+    let rx = c.x;
+    let rz = c.z;
+    for (let k = 0; k < 20; k++) {
+      rx = c.x + (Math.random() - 0.5) * 10;
+      rz = c.z + (Math.random() - 0.5) * 10;
+      if (!g.world.colliders.blocked(rx, rz, 0.3, MASK.PED)) break;
+    }
+    const r = { m, x: rx, z: rz, a: Math.random() * 6, got: false };
     m.position.set(r.x, 0.07, r.z);
     g.scene.add(m);
     rats.push(r);
@@ -458,8 +466,14 @@ export async function ratsQuest(g, S) {
       if (d < 3.5) r.a = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.8;
       else r.a += (Math.random() - 0.5) * dt * 4;
       const sp = d < 3.5 ? 5.2 : 1.4;
-      r.x += Math.sin(r.a) * sp * dt;
-      r.z += Math.cos(r.a) * sp * dt;
+      const nx = r.x + Math.sin(r.a) * sp * dt;
+      const nz = r.z + Math.cos(r.a) * sp * dt;
+      // rato não atravessa parede: se bater no quiosque/banco, vira pro lado (senão fica impossível de pegar)
+      if (g.world.colliders.blocked(nx, nz, 0.25, MASK.PED)) r.a += Math.PI * (0.5 + Math.random() * 0.5);
+      else {
+        r.x = nx;
+        r.z = nz;
+      }
       const rx = r.x - c.x;
       const rz = r.z - c.z;
       if (Math.hypot(rx, rz) > 11) r.a = Math.atan2(-rx, -rz);
