@@ -150,7 +150,13 @@ export class Combat {
         g.bubbles.say(n, g.picker.pick('runover', LINES.runover), 2.4, 'bad');
         g.state.counters.runover = (g.state.counters.runover || 0) + 1;
         g.applyFx({ respect: -3, popularity: -2 }, true);
-        this.addWanted(n.id === 'tadeu' || n.id === 'katia' ? 3 : 1.25, 'Atropelamento! A Brigada está na tua cola.');
+        const cop = n.id === 'tadeu' || n.id === 'katia';
+        if (!cop && g.state.phase === 1 && !g.state.flags.runoverGrace) {
+          // primeiro dia: o primeiro atropelamento vira um aviso (o estacionamento do Juca é apertado)
+          g.state.flags.runoverGrace = true;
+          this.addWanted(0.5);
+          g.hud.alert('⚠️ EPA! Quase deu ruim.', 'A Brigada viu de longe. Mais uma dessas e eles vêm atrás de ti.', 'danger', 4);
+        } else this.addWanted(cop ? 3 : 1.25, 'Atropelamento! A Brigada está na tua cola.');
         g.bus.emit('runover', { npc: n.id });
       }
     }
