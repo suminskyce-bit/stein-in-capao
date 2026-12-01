@@ -60,9 +60,30 @@ describe('Fases', () => {
     expect(pm.done.ceo).toBeFalsy();
     for (const id of ['lobby', 'ceo', 'papo', 'whiskyCaught', 'whiskyReturned']) bus.emit('story', { id });
     expect(pm.current().id).toBe('shows');
+    // o show do dia 2 tem que ser na areia: ponto da calçada não conta
     bus.emit('spot:done', { spot: 'praca' });
     expect(done).toBe(false);
-    bus.emit('spot:done', { spot: 'coco' });
+    bus.emit('spot:done', { spot: 'areia1' });
+    expect(done).toBe(true);
+  });
+
+  it('dia 4: resgate, desafios, missão secundária e a festa à noite', () => {
+    const bus = new EventBus();
+    const state = createRunState();
+    const pm = new PhaseManager(bus, () => ctx(state));
+    let done = false;
+    bus.on('phase:objectivesDone', () => (done = true));
+    pm.start(4);
+    expect(pm.current().id).toBe('resgate');
+    bus.emit('story', { id: 'resgate' });
+    bus.emit('challenge', { success: true });
+    bus.emit('challenge', { success: false });
+    bus.emit('challenge', { success: true });
+    bus.emit('quest:done', { id: 'luiz' });
+    expect(pm.current().id).toBe('festa');
+    expect(pm.current().night).toBe(true);
+    expect(done).toBe(false);
+    bus.emit('party', { kind: 'flirt', who: 'luana' });
     expect(done).toBe(true);
   });
 

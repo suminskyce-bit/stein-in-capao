@@ -377,3 +377,8 @@ kbd { font-family: var(--title); font-size: 11px; background: rgba(255,255,255,.
 img.av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid rgba(255,255,255,.75); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 img.av.sm { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
 .dialog .d-name img.av { width: 42px; height: 42px; margin: -8px 0 -8px -6px; }
+/* show do Luiz: painel de lado pra ver o Stein e o Luiz cantando */
+.mini.mini2.song { left: auto; right: 18px; top: 52%; transform: translateY(-50%); width: min(400px, 46vw); padding: 14px 16px; }
+.mini.mini2.song h3 { font-size: 21px; }
+.mini.mini2.song p { font-size: 13px; }
+@media (max-width: 760px) { .mini.mini2.song { right: 8px; width: min(340px, 62vw); } }

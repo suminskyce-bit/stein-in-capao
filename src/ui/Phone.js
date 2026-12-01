@@ -101,7 +101,7 @@ export class Phone {
           <button data-a="app" data-v="quests"><b>🗺️</b>Missões${nQuest ? `<i>${nQuest}</i>` : ''}</button>
           <button data-a="app" data-v="stats"><b>📊</b>Stein</button>
         </div>
-        ${this.onNext ? '<button class="btn ph-next" data-a="next">☀️ Começar o próximo dia ▶</button>' : `<div class="ph-actions">${s.clock.hour < 21.9 && g.dayMainDone ? '<button class="btn alt" data-a="skipParty">🪩 Esperar a festa (22h)</button>' : ''}${g.dayMainDone ? '<button class="btn alt" data-a="sleep">😴 Encerrar o dia</button>' : ''}</div>`}
+        ${this.onNext ? '<button class="btn ph-next" data-a="next">☀️ Começar o próximo dia ▶</button>' : `<div class="ph-actions">${s.clock.hour < 21.9 && (g.dayMainDone || (g.phases.active().length && g.phases.active().every((o) => o.night))) ? '<button class="btn alt" data-a="skipParty">🪩 Esperar a festa (22h)</button>' : ''}${g.dayMainDone ? '<button class="btn alt" data-a="sleep">😴 Encerrar o dia</button>' : ''}</div>`}
       </div>`;
     } else if (app === 'msgs') {
       const threads = {};

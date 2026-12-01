@@ -474,6 +474,85 @@ async function day3(g, S) {
 async function day4(g, S) {
   await S.wait(2);
   g.hud.alert('🗺️ Capão tá cheia de gente precisando de ajuda', 'Procure quem tem ! em cima da cabeça: Pereira, Felipe, Derick, Luiz, César, Caletti... [P] celular', 'info', 7);
+  await rescue(g, S);
+}
+
+// Bandeira vermelha no Posto 9: um banhista se afogando e o Ronaldão preso na corda da boia.
+// O jogador nada até ele com tempo contando; se não chegar, o Ronaldão se solta e salva (sem travar o dia).
+async function rescue(g, S) {
+  const f = g.state.flags;
+  if (f.resgateDone) {
+    S.done('resgate');
+    return;
+  }
+  await S.until(() => g.state.clock.hour >= 9.3 && !g.place && g.mode === 'play' && !g.combat.fight);
+  const R = g.npcs.get('ronaldao');
+  const vic = g.npcs.list.find((n) => n.ambient && n.base?.behavior === 'lie' && !n.staged) || g.npcs.list.find((n) => n.ambient && !n.staged);
+  const vz = (R?.z ?? 33) + 10;
+  const vx = Math.min(X.deep - 2.5, g.world.shoreAt(vz) + 7.5); // fundo, mas dentro de onde dá pra nadar
+  g.npcs.stage(vic.id, vx, vz, -Math.PI / 2, 'wave', { lift: -0.9 });
+  if (R) g.npcs.stage('ronaldao', R.x + 2, R.z, Math.PI / 2, 'wave');
+  g.audio.sfx('scream');
+  g.hud.alert('🛟 SOCORRO NO POSTO 9!', 'Ronaldão: "ALEMÃO! Tem um banhista se afogando e eu tô com a perna enrolada na corda da boia! NADA ATÉ ELE!"', 'danger', 6);
+  S.quest('resgate', '🛟 Resgate no Posto 9', 'Nade até o banhista e segure ele [E]', '🛟');
+  S.mark('resgate', () => ({ x: vic.x, z: vic.z }));
+  let t = 50;
+  let bob = 0;
+  let shout = 0;
+  const res = await S.until(() => {
+    const dt = g.wdt;
+    t -= dt;
+    bob += dt * 3.2;
+    shout -= dt;
+    const A = g.ctrlEnt();
+    // ele afunda aos poucos nos últimos 20 segundos
+    vic.lift = -0.9 + Math.sin(bob) * 0.12 - Math.max(0, (20 - t) / 20) * 0.45;
+    if (shout <= 0) {
+      shout = 2.4;
+      g.bubbles.say(vic, t < 15 ? 'glub... glub...' : ['SOCORRO! 🆘', 'AJUDA!!', 'NÃO DÁ PÉ!'][Math.floor(bob) % 3], 1.8, 'bad');
+    }
+    const d = Math.hypot(A.pos.x - vic.x, A.pos.z - vic.z);
+    const swimming = A.pos.x > g.world.shoreAt(A.pos.z) + 2;
+    S.quest('resgate', '🛟 Resgate no Posto 9', d < 2.4 ? 'SEGURA ELE! [E]' : `${swimming ? 'Nade' : 'Corra pro mar'} até o banhista! ${Math.max(0, Math.ceil(t))}s`, '🛟');
+    if (d < 2.4 && (g.input.hit('KeyE') || g.ctrl === 'whisky')) return g.ctrl === 'whisky' ? 'whisky' : 'ok';
+    if (t <= 0) return 'late';
+    return false;
+  });
+  S.mark('resgate', null);
+  S.quest('resgate', null);
+  await S.fade(true, 0.5);
+  const sx = g.world.shoreAt(vz) - 3;
+  g.ctrlEnt().place(sx - 1.2, vz + 1, Math.PI / 2);
+  g.npcs.stage(vic.id, sx, vz, Math.PI / 2, 'lie', { lift: 0 });
+  if (R) g.npcs.stage('ronaldao', sx + 0.2, vz - 1.3, 0, 'kneel');
+  await S.fade(false, 0.5);
+  if (res === 'late') {
+    await S.scene([
+      ['ronaldao', 'SOLTEI A PERNA! Deixa comigo! ...Pronto, pronto. Tá respirando.'],
+      ['ronaldao', 'Tu foi corajoso de entrar, alemão, mas no mar cada segundo conta. Treina com o Pereira, que um dia tu salva alguém.'],
+    ]);
+    g.applyFx({ respect: 2 });
+    g.addRel('ronaldao', 1);
+  } else {
+    await S.scene([
+      ['ronaldao', res === 'whisky' ? 'O CHIHUAHUA NADOU ATÉ ELE E PUXOU PELA SUNGA! Eu trabalho há 20 anos nessa praia e nunca vi isso!' : 'TU PEGOU ELE! Um metro e cinquenta de salva-vidas, tchê!'],
+      ['banhista', 'Cof cof... Eu... eu achei que era o fim. Obrigado, alemão. Vou contar pra Capão inteira!'],
+      ['stein', 'Respeita a bandeira vermelha, parceiro. E passa protetor no nariz. Conselho de amigo.'],
+      ['ronaldao', 'A partir de hoje tu tem lugar cativo na guarita do Posto 9. E eu te devo uma.'],
+    ]);
+    g.applyFx({ respect: 6, popularity: 5, charisma: 2 });
+    g.addRel('ronaldao', 4);
+    g.cinema.burst(g.player.pos.clone().setY(2), g.cinema.sparkTex, 16, { size: 0.4, speed: 2 });
+    g.audio.sfx('cheer');
+  }
+  vic.staged = false;
+  vic.lift = 0;
+  vic.x = vic.home?.x ?? vic.x;
+  vic.z = vic.home?.z ?? vic.z;
+  if (R) R.staged = false;
+  f.resgateDone = true;
+  g.state.social.ronaldao = Math.max(g.state.social.ronaldao || 0, 1);
+  S.done('resgate');
 }
 
 // ======================================================================= DIA 5

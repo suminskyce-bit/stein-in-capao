@@ -46,7 +46,7 @@ export const PHASES = [
       { id: 'papo', text: 'Converse com Eduardo Suminsky', ...story('papo'), marker: npcPos('suminsky') },
       { id: 'whisky', text: 'O WHISKY FUGIU! Persiga o chihuahua por Capão e agarre ele [E]', ...story('whiskyCaught'), marker: (g) => (g.whisky.visible ? g.whisky.pos : null) },
       { id: 'devolver', text: 'Leve o Whisky de volta pro Suminsky (sala do CEO)', ...story('whiskyReturned'), marker: (g) => (g.place ? g.places.rooms.lobby.spots.elevator : door('concolores')()) },
-      { id: 'shows', text: 'Faça show em mais 2 pontos ♪ — agora dá pra descer de carro na AREIA pelas rampas ({p}/{t})', type: 'event', event: 'spot:done', target: 2, marker: (g) => g.nextSpot() },
+      { id: 'shows', text: 'Paredão na AREIA: desça de carro pela rampa e faça um show num ponto ♪ da praia', type: 'event', event: 'spot:done', match: (p) => /^areia/.test(p.spot), marker: (g) => g.nextSandSpot() },
     ],
     outro: [
       ['stein', 'Primeiro dia de trabalho: achei um cachorro, conheci um CEO e tremi a orla inteira.'],
@@ -75,10 +75,10 @@ export const PHASES = [
     subtitle: 'Carisma, respeito, amigos novos e muita gente precisando de ajuda.',
     hour: '08:00',
     objectives: [
-      { id: 'ronaldao', text: 'Conheça Ronaldão, o salva-vidas do Posto 9', type: 'event', event: 'talk', match: (p) => p.npc === 'ronaldao', marker: npcPos('ronaldao') },
-      { id: 'turma', text: 'Converse com a turma: Bianca, Carol e Júlia ({p}/{t})', type: 'distinct', event: 'talk', key: (p) => p.npc, match: (p) => ['bianca', 'carol', 'julia'].includes(p.npc), target: 3, marker: (g) => g.nextTurma() },
-      { id: 'desafios', text: 'Vença 2 desafios sociais ({p}/{t})', type: 'event', event: 'challenge', match: (p) => p.success, target: 2 },
+      { id: 'resgate', text: 'Bandeira vermelha no Posto 9: fique de olho no mar (o Ronaldão vai precisar de ti)', ...story('resgate'), marker: npcPos('ronaldao') },
+      { id: 'desafios', text: 'Ganhe a turma da Bianca e da Carol: vença a dança e o saque de vôlei ({p}/{t})', type: 'event', event: 'challenge', match: (p) => p.success, target: 2, marker: (g) => g.nextTurma() },
       { id: 'secundaria', text: 'Ajude alguém de Capão: complete 1 missão secundária ({p}/{t}) — veja 🗺️ no celular [P]', type: 'event', event: 'quest:done', target: 1 },
+      { id: 'festa', text: '🌙 22h: Festa na Laje do Capão — entre e paquere alguém (ou pague um drink). Pelo celular dá pra esperar a festa', type: 'event', event: 'party', night: true, marker: door('boate') },
     ],
     outro: [
       ['stein', 'Hoje eu ajudei, dancei, saquei... Capão tá me conhecendo de verdade.'],

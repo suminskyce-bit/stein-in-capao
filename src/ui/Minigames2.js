@@ -25,7 +25,13 @@ export class MiniGames2 {
       this.resolve = resolve;
       this.t = 0;
       this.taps = [];
+      this.lastReal = 0;
+      this.lastAN = undefined;
+      this.stall = 0;
+      this.songPos = 0;
+      this.fallback = false;
       this.el.classList.remove('hidden');
+      this.el.classList.toggle('song', kind === 'guitar' && !!opts.song);
       this.q = (s) => this.el.querySelector(s);
       if (kind === 'supino') this.initSupino();
       else if (kind === 'esteira') this.initEsteira();
@@ -123,7 +129,7 @@ export class MiniGames2 {
   }
 
   /** Relógio da guitarra com música: espera a faixa carregar e recomeça do ponto certo depois de uma pausa. */
-  songClock() {
+  songClock(dt) {
     const A = this.g.audio;
     const now = performance.now();
     const gap = this.lastReal ? now - this.lastReal : 0;
@@ -141,12 +147,17 @@ export class MiniGames2 {
       if (!this.buf || !A.ctx) return false;
       this.clip = A.playClip(this.buf, { offset: 0 });
       this.songPos = 0;
-    } else if (gap > 400 && !this.clip.stopped) {
-      // o jogo ficou pausado: retoma a música de onde parou
+    } else if (gap > 2500 && !this.clip.stopped) {
+      // o jogo ficou pausado (menu/Esc): retoma a música de onde parou
       this.clip.stop();
-      this.clip = A.playClip(this.buf, { offset: Math.max(0, this.songPos - 1.2) });
+      this.clip = A.playClip(this.buf, { offset: Math.max(0, this.songPos - 0.5) });
     }
-    this.t = A.now - this.clip.start;
+    // relógio do áudio; se ele travar (aba sem saída de som, navegador segurando o áudio), segue pelo tempo do jogo
+    const an = A.now;
+    this.stall = an === this.lastAN ? (this.stall || 0) + gap / 1000 : 0;
+    this.lastAN = an;
+    if (this.stall > 0.6) this.t = (this.songPos ?? 0) + Math.min(dt, 0.25);
+    else this.t = an - this.clip.start;
     this.songPos = this.t;
     return true;
   }
@@ -235,7 +246,7 @@ export class MiniGames2 {
         if (this.reps >= 5) return this.finish({ ok: this.hits >= 3, q: this.hits / 5 });
       }
     } else if (k === 'guitar') {
-      if (this.song && !this.songClock()) {
+      if (this.song && !this.songClock(dt)) {
         this.taps = [];
         this.g.player.setPose('guitar', 0.3);
         return;

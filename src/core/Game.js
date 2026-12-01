@@ -874,6 +874,13 @@ export class Game {
     const done = this.state.counters.spots;
     return Object.values(SPOTS).find((s) => !done.includes(s.id)) || null;
   }
+  nextSandSpot() {
+    const done = this.state.counters.spots;
+    const sand = Object.values(SPOTS).filter((s) => /^areia/.test(s.id) && !done.includes(s.id));
+    if (!sand.length) return this.nextSpot();
+    const p = this.ctrlPos ? this.ctrlPos() : this.player.pos;
+    return sand.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  }
   nextTurma() {
     const t = this.state.social.talked;
     const id = ['bianca', 'carol', 'julia'].find((k) => !t[k]);
@@ -1748,7 +1755,7 @@ export class Game {
     if (inWater) this.throttleEmit('zone-sea', 0.5, 'zone', { id: 'sea' });
     if (!p.inCar && Math.hypot(px - (LANDMARKS.letreiro.x - 3), pz) < 9) this.throttleEmit('zone-let', 0.5, 'zone', { id: 'letreiro' });
     if (!p.inCar && px > X.calc0 && px < X.calc1) s.counters.walked += p.speed * dt;
-    if (inWater && px > shore + 5.5 && s.phase >= 3 && !s.flags.rgLost && !s.flags.rgRecovered) {
+    if (inWater && px > shore + 5.5 && s.phase >= 3 && !s.flags.rgLost && !s.flags.rgRecovered && !this.story.quests.has('resgate') && !this.story.quests.has('pereira')) {
       s.flags.rgLost = true;
       this.audio.sfx('splash');
       this.hud.alert('😱 A carteira com o RG escorregou do bolso!', 'A água já tá no peito do Stein... Talvez o salva-vidas encontre.', 'danger', 5);

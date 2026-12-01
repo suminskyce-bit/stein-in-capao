@@ -586,8 +586,10 @@ export function questAction(g, a, immediate) {
       s.money -= 20;
       g.addRel(who, 2);
       g.audio.sfx('coin');
+      if (g.place?.id === 'boate') g.bus.emit('party', { kind: 'drink', who });
       return true;
     case 'flirtGood':
+      if (g.place?.id === 'boate') g.bus.emit('party', { kind: 'flirt', who });
       f[dayFlag(g, 'flirt_' + who)] = true;
       g.addRel(who, 3);
       g.applyFx({ charisma: 1 }, true);
@@ -595,6 +597,7 @@ export function questAction(g, a, immediate) {
       if (g.npcs.get(who)) g.cinema.burst(V(g.npcs.get(who).x, 2, g.npcs.get(who).z), g.cinema.heartTex, 5, { size: 0.3, speed: 0.8 });
       return true;
     case 'flirtMeh':
+      if (g.place?.id === 'boate') g.bus.emit('party', { kind: 'flirt', who });
       f[dayFlag(g, 'flirt_' + who)] = true;
       g.addRel(who, s.stats.charisma > 55 ? 2 : -1);
       return true;
