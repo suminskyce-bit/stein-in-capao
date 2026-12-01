@@ -331,6 +331,7 @@ export class Places {
       id, g, ox, oz, w, d, h, cols, lights: opts.lights || [[0, h - 0.5, 0]], lightColor: opts.lightColor || '#ffe3b8', lightI: opts.lightI ?? 60,
       spawn: { x: ox + w / 2 - 1.3, z: oz, h: -Math.PI / 2 }, exit: { x: ox + w / 2 - 0.7, z: oz }, music: opts.music ?? null, dark: !!opts.dark,
       spots: {},
+      camWalls: [],
     };
     // ajudantes locais
     R.add = (mesh, x, y, z) => {
@@ -343,6 +344,7 @@ export class Places {
       const b = R.add(new THREE.Mesh(box, m), x, y, z);
       b.scale.set(sx, sy, sz);
       if (collide) cols.push(this.col.addBox(ox + x, oz + z, sx / 2, sz / 2, 0, MASK.ALL, 'movel'));
+      if (collide && sy >= 2.2) R.camWalls.push({ minX: ox + x - sx / 2, maxX: ox + x + sx / 2, minZ: oz + z - sz / 2, maxZ: oz + z + sz / 2 });
       return b;
     };
     R.at = (x, z) => ({ x: ox + x, z: oz + z });

@@ -58,6 +58,8 @@ const DELIVERY_LINES = {
 };
 const CUIA_SPOT = { x: 26, z: -84 };
 
+const FP_ZOOM = 0.5; // zoom de primeira pessoa
+
 export class Game {
   constructor(canvas, uiRoot) {
     this.canvas = canvas;
@@ -67,6 +69,7 @@ export class Game {
     this.camYaw = Math.PI * 0.75;
     this.camPitch = 0.32;
     this.camDist = 4.6;
+    this.camZoom = 4.6; // alvo do zoom (estilo Roblox: rodinha / I e O; no mínimo vira 1ª pessoa)
     this.camUserT = 0;
     this.quizScore = 0;
     this.cooldowns = {};
@@ -123,12 +126,30 @@ export class Game {
     if (id === 'whisky') {
       e.mode = 'control';
       if (this.player.inCar) this.exitCar(true);
-      if (e.pos.distanceTo(this.player.pos) > 3) e.place(this.player.pos.x + 0.8, this.player.pos.z, this.player.heading);
+      // desce do ombro/aparece do lado de quem estava sendo jogado (nunca em outro cômodo)
+      const from = prev && prev !== e ? prev : this.player;
+      if (e.pos.distanceTo(from.pos) > 3) e.place(from.pos.x + 0.8, from.pos.z, from.heading);
     }
     if (id === 'erik' && this.player.inCar) this.exitCar(true);
+    // a câmera volta pras costas do personagem novo (em vez de ficar encarando a cara dele contra a parede)
+    if (!(id === 'stein' && this.player.inCar)) {
+      this.camYaw = e.heading + Math.PI;
+      this.camPitch = clamp(this.camPitch, 0.05, 0.5);
+    }
     const names = { stein: '😎 Stein', erik: '🧢 Erik', whisky: '🐶 Whisky' };
     this.hud?.alert(`Jogando com: ${names[id]}`, id === 'erik' ? 'O Erik encara o que o Stein tem medo e tem lábia própria.' : id === 'whisky' ? 'Fareja, late, caça rato e apronta. [C] volta.' : '', 'info', 2.5);
     this.audio.sfx('click');
+  }
+  /** Com quem dá pra trocar agora (dentro de um lugar, só quem está no mesmo cômodo). */
+  switchPool() {
+    const list = this.comp.available();
+    if (!this.place) return list;
+    const ent = { stein: this.player, erik: this.comp.erik, whisky: this.comp.whisky };
+    return list.filter((id) => {
+      const e = ent[id];
+      const r = e && this.places.roomAt(e.pos.x, e.pos.z);
+      return r && r.id === this.place.id && (id !== 'stein' || !this.player.scripted);
+    });
   }
   cycleCtrl() {
     const list = this.comp.available();
@@ -136,12 +157,18 @@ export class Game {
       this.hud.alert('Só o Stein por enquanto', 'O Erik chega no Dia 3. O Whisky... depende do CEO.', 'info', 2.5);
       return;
     }
-    if (this.place && this.ctrl === 'stein') {
-      this.hud.alert('Aqui dentro não dá pra trocar', 'Saia do lugar primeiro.', 'info', 2);
-      return;
+    let pool = list;
+    if (this.place) {
+      // dentro de um lugar só dá pra trocar com quem está no mesmo cômodo (senão a câmera ia parar em outro lugar)
+      pool = this.switchPool();
+      if (pool.length < 2) {
+        const msg = this.place.id === 'escape' ? ['Aqui o Erik tá sozinho!', 'O Stein ficou lá fora tremendo (e o Whisky junto). Ache as chaves e saia!'] : ['Só tu tá aqui dentro', 'Saia do lugar pra trocar de personagem.'];
+        this.hud.alert(msg[0], msg[1], 'info', 2.5);
+        return;
+      }
     }
-    const i = list.indexOf(this.ctrl);
-    this.setCtrl(list[(i + 1) % list.length]);
+    const i = pool.indexOf(this.ctrl);
+    this.setCtrl(pool[(i + 1) % pool.length]);
   }
   fadeFlash(color = '#ffffff', a = 0.5) {
     this.fadeEl.className = 'fade';
@@ -1159,7 +1186,7 @@ export class Game {
       ['stein', 'Felipe. Eu quero a fortuna das academias. E vou ganhar no soco.'],
       ['felipe', 'Tu?! Contra MIM?! ...Respeito a coragem. Mas eu vou te dobrar igual toalha de praia.'],
     ]);
-    const res = await S.fight({ enemies: [{ id: 'felipe', hp: 230, dmg: 13, speed: 3.0, boss: true, x: c.x - 1, z: c.z, name: '🏋️ FELIPE GORDINHO' }], allies: s.flags.erikJoined ? ['erik'] : [], title: '🥊 A LUTA PELAS ACADEMIAS' });
+    const res = await S.fight({ enemies: [{ id: 'felipe', hp: 230, dmg: 13, speed: 3.0, boss: true, x: c.x - 1, z: c.z, name: '🏋️ FELIPE' }], allies: s.flags.erikJoined ? ['erik'] : [], title: '🥊 A LUTA PELAS ACADEMIAS' });
     g.triggerEnding(res === 'win' ? 'fortuna' : 'nocaute');
   }
 
@@ -1262,6 +1289,7 @@ export class Game {
     const R = this.places.activate(roomId);
     if (!R) return;
     this.place = R;
+    document.body.classList.toggle('horror', roomId === 'escape');
     const ent = who === 'erik' ? this.comp.erik : this.ctrlEnt();
     if (who === 'erik') this.ctrl = 'erik';
     ent.place(R.spawn.x, R.spawn.z, R.spawn.h);
@@ -1288,6 +1316,7 @@ export class Game {
   exitPlaceNow() {
     const R = this.place;
     this.place = null;
+    document.body.classList.remove('horror');
     this.places.activate(null);
     if (!R) return;
     const pid = ROOM_PLACE[R.id];
@@ -1569,36 +1598,77 @@ export class Game {
   snapCamera() {
     const inCar = this.player.inCar && this.ctrl === 'stein';
     const target = inCar ? this.car.pos.clone().setY(1.2) : this.ctrlEnt().pos.clone().setY(1.25);
-    const d = inCar ? 7 : this.place ? 3.5 : this.camDist;
+    const d = inCar ? Math.max(4.2, this.camDist + 2.6) : this.place ? Math.min(3.5, this.camDist) : this.camDist;
     this.camera.position.set(target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * d, target.y + Math.sin(this.camPitch) * d, target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * d);
     this.camera.lookAt(target);
+  }
+
+  /** Primeira pessoa? (zoom todo pra dentro, estilo Roblox) */
+  isFirstPerson() {
+    return this.camZoom <= FP_ZOOM + 0.01;
   }
 
   updateCamera(dt, allowInput = true) {
     const input = this.input;
     const sens = this.meta.settings.sensitivity;
+    const fpNow = this.isFirstPerson();
     if (allowInput) {
       if (input.mouseDX || input.mouseDY) this.camUserT = 2;
       this.camYaw -= input.mouseDX * 0.0028 * sens;
-      this.camPitch = clamp(this.camPitch + input.mouseDY * 0.0022 * sens, -0.1, 1.15);
-      this.camDist = clamp(this.camDist + input.wheel * 0.5, 2.4, 9);
+      this.camPitch = clamp(this.camPitch + input.mouseDY * 0.0022 * sens, fpNow ? -1.25 : -0.1, fpNow ? 1.3 : 1.15);
+      // zoom estilo Roblox: rodinha do mouse ou I/O; passo proporcional à distância; o último passo entra em 1ª pessoa
+      const z = Math.sign(input.wheel) + (input.hit('KeyO') ? 1 : 0) - (input.hit('KeyI') ? 1 : 0);
+      if (z) {
+        if (z < 0 && this.camZoom <= 1.7) this.camZoom = FP_ZOOM;
+        else if (z > 0 && this.camZoom <= FP_ZOOM + 0.01) this.camZoom = 1.9;
+        else this.camZoom = clamp(this.camZoom + z * Math.max(0.55, this.camZoom * 0.2), FP_ZOOM, 16);
+        if (this.camZoom <= FP_ZOOM + 0.01 && this.camPitch > 0.6) this.camPitch = 0.12;
+      }
     }
     this.camUserT -= dt;
+    this.camDist = damp(this.camDist, this.camZoom, 14, dt);
+    const fp = this.isFirstPerson() && this.camDist < 0.95;
+    this.setFirstPersonView(fp);
     const inCar = this.player.inCar && this.ctrl === 'stein';
     let target;
     let dist;
     let pitch = this.camPitch;
     if (inCar) {
-      target = this.car.pos.clone().setY(1.25);
-      dist = 7.2;
-      pitch = Math.max(0.18, Math.min(0.6, this.camPitch));
       if (this.camUserT <= 0) {
-        const behind = this.car.heading + Math.PI + (this.car.speed < -0.5 ? Math.PI : 0);
-        this.camYaw = dampAngle(this.camYaw, behind, 2.5, dt);
+        const behind = this.car.heading + Math.PI + (this.car.speed < -0.5 && !fp ? Math.PI : 0);
+        this.camYaw = dampAngle(this.camYaw, behind, fp ? 4 : 2.5, dt);
       }
+      if (fp) {
+        // banco do motorista (lado esquerdo), olhando pra frente; o mouse olha em volta
+        const h = this.car.heading;
+        const lx = 0.37;
+        const lz = -0.16;
+        if (this.camUserT <= 0) this.camPitch = damp(this.camPitch, 0.1, 3, dt);
+        this.camPitch = clamp(this.camPitch, -0.6, 0.7);
+        pitch = this.camPitch;
+        const eye = new THREE.Vector3(this.car.pos.x + Math.cos(h) * lx + Math.sin(h) * lz, 1.21 + (this.car.chassis?.position.y || 0), this.car.pos.z - Math.sin(h) * lx + Math.cos(h) * lz);
+        const look = new THREE.Vector3(-Math.sin(this.camYaw) * Math.cos(pitch), -Math.sin(pitch), -Math.cos(this.camYaw) * Math.cos(pitch));
+        this.camera.position.copy(eye);
+        this.camera.lookAt(eye.clone().add(look));
+        return;
+      }
+      target = this.car.pos.clone().setY(1.25);
+      dist = clamp(this.camDist + 2.6, 4.2, 18);
+      pitch = Math.max(0.18, Math.min(0.6, this.camPitch));
     } else {
       const E = this.ctrlEnt();
       const tall = this.ctrl === 'whisky' ? 0.6 : this.ctrl === 'erik' ? 1.45 : 1.25;
+      if (fp) {
+        // olho do personagem; o corpo vira junto com a câmera
+        const eyeH = this.ctrl === 'whisky' ? 0.3 : this.ctrl === 'erik' ? 1.62 : 1.36;
+        const fx = -Math.sin(this.camYaw);
+        const fz = -Math.cos(this.camYaw);
+        const eye = new THREE.Vector3(E.pos.x + fx * 0.08, eyeH - (E.sink || 0), E.pos.z + fz * 0.08);
+        const look = new THREE.Vector3(fx * Math.cos(pitch), -Math.sin(pitch), fz * Math.cos(pitch));
+        this.camera.position.copy(eye);
+        this.camera.lookAt(eye.clone().add(look));
+        return;
+      }
       target = E.pos.clone().setY(tall - (E.sink || 0));
       dist = this.ctrl === 'whisky' ? Math.min(this.camDist, 3.0) : this.place ? Math.min(this.camDist, 4.2) : this.camDist;
     }
@@ -1617,7 +1687,27 @@ export class Game {
         }
       }
     }
-    const desired = target.clone().addScaledVector(dir, Math.max(1.2, d));
+    // dentro dos lugares: paredes internas (corredores da Casa do Medo, divisórias) também seguram a câmera
+    if (this.place) {
+      const R = this.place;
+      const walls = R.camWalls || [];
+      outer: for (let k = 0.3; k <= dist; k += 0.15) {
+        const px = target.x + dir.x * k;
+        const pz = target.z + dir.z * k;
+        // parede de fora e teto: a câmera chega mais perto em vez de ir pro teto olhando de cima (estilo Roblox)
+        if (Math.abs(px - R.ox) > R.w / 2 - 0.35 || Math.abs(pz - R.oz) > R.d / 2 - 0.35 || target.y + dir.y * k > R.h - 0.3) {
+          d = Math.min(d, k - 0.1);
+          break;
+        }
+        for (const w of walls) {
+          if (px > w.minX - 0.22 && px < w.maxX + 0.22 && pz > w.minZ - 0.22 && pz < w.maxZ + 0.22) {
+            d = Math.min(d, k - 0.2);
+            break outer;
+          }
+        }
+      }
+    }
+    const desired = target.clone().addScaledVector(dir, Math.max(this.place ? 0.45 : 1.2, d));
     desired.y = Math.max(desired.y, 0.4);
     if (this.place) {
       const R = this.place;
@@ -1625,8 +1715,26 @@ export class Game {
       desired.z = clamp(desired.z, R.oz - R.d / 2 + 0.35, R.oz + R.d / 2 - 0.35);
       desired.y = Math.min(desired.y, R.h - 0.3);
     }
-    this.camera.position.lerp(desired, 1 - Math.exp(-14 * dt));
+    // saindo da 1ª pessoa (ou trocando de personagem/lugar) a câmera pula direto em vez de atravessar parede
+    const jump = this.camera.position.distanceTo(desired) > 6;
+    if (jump) this.camera.position.copy(desired);
+    else this.camera.position.lerp(desired, 1 - Math.exp(-14 * dt));
     this.camera.lookAt(target);
+  }
+
+  /** Liga/desliga o jeito 1ª pessoa: plano de corte perto (não ver o próprio rosto) e a mira no meio da tela. */
+  setFirstPersonView(on) {
+    if (!this.fpDot) {
+      this.fpDot = document.createElement('div');
+      this.fpDot.className = 'fp-dot';
+      document.body.appendChild(this.fpDot);
+    }
+    const disp = on && this.mode === 'play' ? 'block' : 'none';
+    if (this.fpDot.style.display !== disp) this.fpDot.style.display = disp;
+    if (this.fpOn === on) return;
+    this.fpOn = on;
+    this.camera.near = on ? 0.22 : 0.1;
+    this.camera.updateProjectionMatrix();
   }
 
   // ========================================================== jogabilidade
@@ -1736,6 +1844,7 @@ export class Game {
         const carObs = this.place ? [] : [{ x: car.pos.x + car.forward.x * 1.2, z: car.pos.z + car.forward.z * 1.2, r: 0.95 }, { x: car.pos.x - car.forward.x * 1.2, z: car.pos.z - car.forward.z * 1.2, r: 0.95 }];
         const swim = !this.place && p.pos.x > this.world.shoreAt(p.pos.z) + 3.2;
         running = p.move(dt, input, this.camYaw, this.world.colliders, { speedMul: sunFx.speedMul * (swim ? 0.85 : 1) * (this.combat.fight ? 0.9 : 1), canRun: sunFx.canRun, boost: this.slowmo > 0 ? 2 : 1, dynamic: this.place ? [] : [...dyn, ...carObs] });
+        if (this.fpOn) p.heading = this.camYaw + Math.PI;
       }
       this.handleInteractions(dt);
     }
@@ -1932,6 +2041,7 @@ export class Game {
     if (this.ctrl === 'erik') {
       const swim = !this.place && E.pos.x > this.world.shoreAt(E.pos.z) + 3.2;
       E.move(dt, input, this.camYaw, this.world.colliders, { speedMul: swim ? 0.9 : 1.05, canRun: true, dynamic: this.place ? [] : this.traffic.obstacles() });
+      if (this.fpOn) E.heading = this.camYaw + Math.PI;
       E.update(dt, { swimming: swim, guard: !!this.combat.fight, onStep: () => this.audio.sfx('step', { sand: this.world.surfaceAt(E.pos.x, E.pos.z) === 'sand' }) });
     } else {
       E.control(dt, input, this.camYaw, this.world.colliders);
@@ -1997,7 +2107,7 @@ export class Game {
     opts.sort((a, b) => a.d - b.d);
     const prompts = [];
     if (opts.length) prompts.push({ key: 'E', text: opts[0].text });
-    prompts.push({ key: 'C', text: 'Trocar personagem' });
+    if (this.switchPool().length > 1) prompts.push({ key: 'C', text: 'Trocar personagem' });
     if (this.ctrl === 'whisky') prompts.push({ key: 'Espaço', text: 'Latir' });
     if (this.ctrl === 'erik') prompts.push({ key: 'F', text: 'Soco' });
     this.hud.setPrompts(prompts);

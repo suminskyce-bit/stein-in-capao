@@ -283,6 +283,9 @@ export class Dog {
       const hz = -Math.sin(o.heading) * 0.17;
       this.group.position.set(o.pos.x + hx, o.shoulderY ?? 1.22, o.pos.z + hz);
       this.group.rotation.y = o.heading;
+      // a posição lógica acompanha o ombro (pra saber em que cômodo o Whisky está e descer do lado certo)
+      this.pos.set(o.pos.x + hx, 0, o.pos.z + hz);
+      this.heading = o.heading;
       return;
     }
     this.group.position.set(this.pos.x, this.pos.y || 0, this.pos.z);

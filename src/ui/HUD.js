@@ -315,7 +315,7 @@ export class HUD {
     const used = !!s.flags['special' + s.phase];
     set(this.tSp, g.slowmo > 0 ? `⚡ 2x! ${Math.ceil(g.slowmo)}s` : used ? '⚡ usado' : '⚡ 2x [X]');
     this.tSp.classList.toggle('off', used && g.slowmo <= 0);
-    set(this.tWho, { stein: '😎 Stein', erik: '🧢 Erik', whisky: '🐶 Whisky' }[g.ctrl] + (g.comp?.available().length > 1 ? ' [C]' : ''));
+    set(this.tWho, { stein: '😎 Stein', erik: '🧢 Erik', whisky: '🐶 Whisky' }[g.ctrl] + ((g.switchPool ? g.switchPool().length : g.comp?.available().length) > 1 ? ' [C]' : ''));
     const un = g.phone ? g.phone.unreadTotal() : 0;
     set(this.tPhone, un ? String(un) : '');
     this.tPhone.parentElement.classList.toggle('new', !!un);

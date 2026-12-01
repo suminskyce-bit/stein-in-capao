@@ -413,6 +413,11 @@ export class HB20 {
       this.cones.push(cone);
     }
 
+    // dupla face: na câmera em 1ª pessoa (banco do motorista) as portas e o teto aparecem por dentro
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent) m.side = THREE.DoubleSide;
+    });
     this.scene.add(root);
     this.sync();
   }

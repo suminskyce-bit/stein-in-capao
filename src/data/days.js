@@ -326,10 +326,20 @@ function jumpscare(g) {
   setTimeout(() => d.remove(), 900);
 }
 
+const clampPitch = (p) => Math.max(-1.1, Math.min(1.1, p));
+
 async function escapeRoom(g, S) {
   const R = g.places.rooms.escape;
   const E = g.erik;
   await g.enterPlace('escape', { who: 'erik' });
+  // terror é em primeira pessoa: a câmera entra nos olhos do Erik (rodinha/O volta pra 3ª pessoa)
+  const zoomAntes = g.camZoom;
+  g.camZoom = 0.5;
+  g.camDist = 0.5;
+  document.body.classList.add('horror');
+  g.camPitch = 0.05;
+  g.camYaw = E.heading + Math.PI;
+  g.hud.alert('🔦 Primeira pessoa', 'Mouse olha em volta, [W][A][S][D] anda. Rodinha ou [O] afasta a câmera.', 'info', 4);
   const lamp = new THREE.SpotLight('#fff3d6', 26, 16, 0.5, 0.5, 1.3);
   lamp.position.set(0, 1.5, 0.1);
   lamp.target.position.set(0, 0.6, 4);
@@ -354,10 +364,10 @@ async function escapeRoom(g, S) {
   ]);
   const res = await S.until(() => {
     const dt = g.wdt;
-    // o relógio do resgate só corre com o jogador na rua (diálogo, menu ou dentro de prédio pausam)
-    if (g.place || g.mode !== 'play') return false;
     t -= dt;
     flick -= dt;
+    // a lanterna aponta pra onde o Erik olha (em 1ª pessoa acompanha o mouse pra cima e pra baixo)
+    lamp.target.position.set(0, g.fpOn ? 1.5 - Math.tan(clampPitch(g.camPitch)) * 4 : 0.6, 4);
     if (flick <= 0) {
       flick = 0.5 + Math.random() * 3;
       g.places.light.intensity = Math.random() < 0.3 ? 0 : 6;
@@ -397,6 +407,8 @@ async function escapeRoom(g, S) {
   keys.forEach((k) => g.scene.remove(k.k));
   g.scene.remove(ghost);
   S.quest('escape', null);
+  g.camZoom = zoomAntes > 0.6 ? zoomAntes : 4.6;
+  document.body.classList.remove('horror');
   return res;
 }
 
@@ -508,6 +520,8 @@ async function rescue(g, S) {
   let shout = 0;
   const res = await S.until(() => {
     const dt = g.wdt;
+    // o relógio do resgate só corre com o jogador na rua (diálogo, menu ou dentro de prédio pausam)
+    if (g.place || g.mode !== 'play') return false;
     t -= dt;
     bob += dt * 3.2;
     shout -= dt;

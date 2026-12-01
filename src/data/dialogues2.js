@@ -177,7 +177,7 @@ export const DIALOGUES2 = {
           { t: 'Hoje não, Felipão.', end: true },
         ],
       },
-      gordo: { who: 'felipe', text: 'Gordinho é o apelido, FORTE é o sobrenome. Felipe Gordinho Forte. Tá no RG. Quase.', end: true },
+      gordo: { who: 'felipe', text: 'Gordinho é o apelido, FORTE é o sobrenome. Felipe Forte. Tá no RG. Quase.', end: true },
       monstro: { who: 'felipe', text: 'OLHA O SHAPE DESSE ALEMÃO! Tu é o aluno mais dedicado que eu já tive! Ainda dá pra treinar mais, se quiser.', choices: [{ t: 'Treinar mais 💪', next: 'menu2' }, { t: 'Valeu, Felipão!', end: true }] },
       menu2: { who: 'felipe', text: 'Escolhe!', choices: [{ t: 'Supino', if: (g) => !today(g, 'gym_supino'), action: 'gym:supino', end: true }, { t: 'Esteira', if: (g) => !today(g, 'gym_esteira'), action: 'gym:esteira', end: true }, { t: 'Halteres', if: (g) => !today(g, 'gym_halteres'), action: 'gym:halteres', end: true }, { t: 'Depois.', end: true }] },
     },

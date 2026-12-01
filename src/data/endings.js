@@ -213,10 +213,10 @@ export const ENDINGS = {
     color: '#ff9f1c',
     lines: [
       ['felipe', 'Eu... eu fui derrubado por um alemão de 1,50... A academia é tua, campeão.'],
-      ['stein', 'Relaxa, Felipão. Tu continua sendo o Gordinho. Mas agora trabalha pra mim.'],
+      ['stein', 'Relaxa, Felipão. Tu continua sendo o Felipão. Mas agora trabalha pra mim.'],
       ['narrador', 'Em uma semana, todas as academias do litoral ganharam uma placa nova. E uma foto do Stein sem camisa.'],
     ],
-    newspaper: 'Luta histórica: alemão derruba o Felipe Gordinho e fica com rede de academias.',
+    newspaper: 'Luta histórica: alemão derruba o Felipe e fica com rede de academias.',
     hint: 'No final, desafiar o Felipe pela fortuna das academias e vencer a luta (precisa de força!).',
   },
   nocaute: {

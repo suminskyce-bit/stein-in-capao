@@ -382,3 +382,9 @@ img.av.sm { width: 24px; height: 24px; display: inline-block; vertical-align: mi
 .mini.mini2.song h3 { font-size: 21px; }
 .mini.mini2.song p { font-size: 13px; }
 @media (max-width: 760px) { .mini.mini2.song { right: 8px; width: min(340px, 62vw); } }
+
+/* mira da primeira pessoa */
+.fp-dot { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); z-index: 5; pointer-events: none; display: none; }
+
+/* Casa do Medo: some o que não importa lá dentro (som, sol, atributos, mapa) */
+body.horror .hud-sound, body.horror .hud-sun, body.horror .hud-stats, body.horror .hud-map { opacity: 0; pointer-events: none; transition: opacity .4s; }

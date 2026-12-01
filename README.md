@@ -5,7 +5,7 @@
 **▶ Jogar agora: https://stein-in-capao.vercel.app** (no navegador, PC ou celular)  
 **💻 Código no VS Code online: https://vscode.dev/github/suminskyce-bit/stein-in-capao**
 
-Stein — 1,50 m, cabelo alemão liso, conjunto preto, tatuagem no pescoço e um HB20 azul com paredão no porta-malas — chega à Av. Beira-Mar com R$ 250 no bolso e um objetivo: virar **a lenda mais comentada de Capão da Canoa**. Em seis dias ele vai conhecer o CEO da Concolores, ganhar (ou não) um chihuahua, receber o amigo Erik, encarar a Casa do Medo, brigar em becos, fugir da Brigada, ir a festas, treinar com o Felipe Gordinho e decidir o próprio destino.
+Stein — 1,50 m, cabelo alemão liso, conjunto preto, tatuagem no pescoço e um HB20 azul com paredão no porta-malas — chega à Av. Beira-Mar com R$ 250 no bolso e um objetivo: virar **a lenda mais comentada de Capão da Canoa**. Em seis dias ele vai conhecer o CEO da Concolores, ganhar (ou não) um chihuahua, receber o amigo Erik, encarar a Casa do Medo, brigar em becos, fugir da Brigada, ir a festas, treinar com o Felipe e decidir o próprio destino.
 
 ## Como jogar
 
@@ -41,7 +41,7 @@ Ao fim de cada dia há o **Dia da Conquista**: resumo, uma decisão que empurra 
 ## Missões secundárias
 
 - **Treinador Pereira** — natação com argolas no mar e a manobra do golfinho.
-- **Felipe Gordinho** — supino, esteira e halteres: força, condicionamento e o Stein fica visivelmente mais forte.
+- **Felipe** — supino, esteira e halteres: força, condicionamento e o Stein fica visivelmente mais forte.
 - **Jack Brownie (Derick)** — 3 entregas, cada uma com um imprevisto (história do Seu Arlindo, gaivota ladra, cliente misterioso).
 - **Luiz Gaudério** — achar a boina perdida e tocar guitarra com ele (jogo de ritmo).
 - **César e Alisson** — vender detergente e ganhar a Kombi do som por 2 dias (ação comercial: a Brigada não prende).

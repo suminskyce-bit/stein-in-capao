@@ -9,7 +9,7 @@ export const CONTACTS = {
   renan: { name: 'Renan', emoji: '😏' },
   tonho: { name: 'Forno Pizzas', emoji: '🍕' },
   pereira: { name: 'Treinador Pereira', emoji: '🏊' },
-  felipe: { name: 'Felipe Gordinho', emoji: '🏋️' },
+  felipe: { name: 'Felipe', emoji: '🏋️' },
   caletti: { name: 'Caletti', emoji: '🖤' },
   cesar: { name: 'César Detergentes', emoji: '🧴' },
   derick: { name: 'Derick (Jack Brownies)', emoji: '🍫' },

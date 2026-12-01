@@ -80,7 +80,8 @@ export class Companions {
       W.setVisible(!P.inCar || ctrl === 'whisky');
       if (ctrl === 'whisky') {
         W.mode = 'control';
-      } else if (g.place && g.place.id !== 'escape') {
+      } else if (g.place) {
+        // dentro de qualquer lugar o Whisky vai no ombro do Stein (na Casa do Medo ele fica lá fora com o Stein)
         W.mode = 'shoulder';
         W.shoulderOf = P;
         P.shoulderY = 1.22;

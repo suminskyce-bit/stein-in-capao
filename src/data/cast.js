@@ -20,7 +20,7 @@ export const CAST_SPEAKERS = {
   caletti: { name: 'Caletti', color: '#ff4d6d', emoji: '🖤' },
   cesar: { name: 'Seu César', color: '#ffd166', emoji: '🧴' },
   alisson: { name: 'Alisson', color: '#ffb703', emoji: '🧽' },
-  felipe: { name: 'Felipe Gordinho', color: '#ff9f1c', emoji: '🏋️' },
+  felipe: { name: 'Felipe', color: '#ff9f1c', emoji: '🏋️' },
   pereira: { name: 'Treinador Pereira', color: '#4cc9f0', emoji: '🏊' },
   luiz: { name: 'Luiz Gaudério', color: '#e9c46a', emoji: '🎸' },
   tonho: { name: 'Seu Tonho (Forno Pizzas)', color: '#ff7b54', emoji: '🍕' },

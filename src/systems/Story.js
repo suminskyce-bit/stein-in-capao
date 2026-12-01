@@ -131,12 +131,23 @@ export class Story {
   /** Cena de diálogo com câmera enquadrando quem fala (sem precisar escrever a câmera). */
   scene(lines, { focus, dist = 3.2, height = 1.55, side = 1 } = {}) {
     const g = this.g;
+    // referência = quem o jogador está controlando (no escape room é o Erik, não o Stein lá fora)
+    const me = () => (g.ctrlEnt ? (g.ctrl === 'stein' && g.player.inCar ? g.car.pos : g.ctrlEnt().pos) : g.player.pos).clone().setY(0);
+    const sameRoom = (p) => {
+      if (!g.place) return !g.places?.roomAt?.(p.x, p.z);
+      return g.places.roomAt(p.x, p.z)?.id === g.place.id;
+    };
     const posOf = (who) => {
-      if (who === 'stein') return g.player.pos.clone();
-      if (who === 'erik' && g.erik) return g.erik.pos.clone();
-      const n = g.npcs.get(who);
-      if (n && n.group.visible) return new THREE.Vector3(n.x, 0, n.z);
-      return focus ? focus.clone() : g.player.pos.clone();
+      let p = null;
+      if (who === 'stein') p = g.player.pos.clone();
+      else if (who === 'erik' && g.erik) p = g.erik.pos.clone();
+      else {
+        const n = g.npcs.get(who);
+        if (n && n.group.visible) p = new THREE.Vector3(n.x, 0, n.z);
+      }
+      // quem fala de outro cômodo (ex.: o Morcego no alto-falante) é voz em off: a câmera fica em quem joga
+      if (!p || !sameRoom(p)) return focus ? focus.clone() : me();
+      return p;
     };
     const steps = lines.map((l, i) => {
       const [who, text] = l;
@@ -147,7 +158,7 @@ export class Story {
         cam: {
           from: () => {
             const p = posOf(who);
-            const o = g.player.pos.clone();
+            const o = me();
             const mid = p.clone().lerp(o, who === 'stein' ? 0.25 : 0.35);
             const dir = new THREE.Vector3(p.x - o.x, 0, p.z - o.z);
             if (dir.lengthSq() < 0.01) dir.set(1, 0, 0);
