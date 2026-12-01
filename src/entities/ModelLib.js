@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 // Modelos 3D externos (GLB) opcionais. Se existir public/models/manifest.json listando um arquivo,
 // ele substitui o modelo procedural correspondente: hb20, whisky, jhonny, monster, cadela.
@@ -32,6 +33,7 @@ export class ModelLib {
     this.g = game;
     this.manifest = {};
     this.loader = new GLTFLoader();
+    this.loader.setMeshoptDecoder(MeshoptDecoder);
   }
 
   async init() {
@@ -63,6 +65,23 @@ export class ModelLib {
       }
     });
     if (entry.rotateY) obj.rotation.y = (entry.rotateY * Math.PI) / 180;
+    // tinta/tingimento opcional: { tint: '#5e3b26' } multiplica a cor; { paint: { match: 'body', color: '#1e4fb8' } } repinta
+    if (entry.tint || entry.paint) {
+      const tint = entry.tint ? new THREE.Color(entry.tint) : null;
+      const re = entry.paint ? new RegExp(entry.paint.match, 'i') : null;
+      obj.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (tint && m.color) m.color.multiply(tint);
+          if (re && m.color && (re.test(m.name) || re.test(o.name))) {
+            m.color.set(entry.paint.color);
+            if (entry.paint.dropMap) m.map = null;
+            m.needsUpdate = true;
+          }
+        });
+      });
+    }
     const holder = new THREE.Group();
     holder.add(obj);
     fitObject(holder, entry.length || FIT[key].length, FIT[key].axis);
@@ -85,8 +104,20 @@ export class ModelLib {
     dog.custom = wrap;
     if (gltf.animations?.length) {
       dog.mixer = new THREE.AnimationMixer(holder);
-      const clip = gltf.animations.find((a) => /walk|run|trot/i.test(a.name)) || gltf.animations[0];
-      dog.mixer.clipAction(clip).play();
+      const A = gltf.animations;
+      const names = entry.anims || {};
+      const find = (key, re) => (names[key] ? A.find((a) => a.name === names[key]) : null) || A.find((a) => re.test(a.name));
+      const pick = {
+        idle: find('idle', /idle|stand|breath/i),
+        walk: find('walk', /walk|trot/i),
+        run: find('run', /run|gallop|sprint/i),
+        attack: find('attack', /attack|bite|roar|howl|bark/i),
+      };
+      dog.anims = {};
+      for (const [k, clip] of Object.entries(pick)) if (clip) dog.anims[k] = dog.mixer.clipAction(clip);
+      if (!Object.keys(dog.anims).length) dog.mixer.clipAction(A[0]).play();
+      else (dog.anims.idle || dog.anims.walk || Object.values(dog.anims)[0]).play();
+      dog.curAnim = dog.anims.idle || dog.anims.walk || null;
     }
   }
 }

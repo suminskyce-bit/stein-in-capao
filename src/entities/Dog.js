@@ -337,7 +337,18 @@ export class Dog {
       else if (this.mode === 'stay') pose = 'sit';
     }
     this.pose = pose;
-    if (this.mixer) this.mixer.update(dt * (pose === 'idle' || pose === 'sit' ? 0.3 : 1 + this.speed * 0.15));
+    if (this.mixer) {
+      // modelo importado: troca a animação conforme a pose (idle/andar/correr/atacar/sentar)
+      if (this.anims) {
+        const want = this.anims[pose] || (pose === 'roar' || pose === 'bark' ? this.anims.attack : null) || (pose === 'sit' || pose === 'lie' || pose === 'beg' ? this.anims.idle : null) || this.anims.walk || this.anims.idle;
+        if (want && want !== this.curAnim) {
+          want.reset().fadeIn(0.2).play();
+          this.curAnim?.fadeOut(0.2);
+          this.curAnim = want;
+        }
+        this.mixer.update(dt * (pose === 'walk' ? 0.8 + this.speed * 0.12 : 1));
+      } else this.mixer.update(dt * (pose === 'idle' || pose === 'sit' ? 0.3 : 1 + this.speed * 0.15));
+    }
     else animateDog(this.rig, dt, pose, this.speed);
     this.sync();
   }
