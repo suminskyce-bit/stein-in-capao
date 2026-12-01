@@ -1,1 +1,65 @@
-{}
+{
+  "whisky": {
+    "file": "dog-shiba.glb",
+    "length": 0.46,
+    "colors": {
+      "Main": "#4a2b1b",
+      "Main_Light": "#c99260",
+      "Eyes_Pupil": "#120a05"
+    },
+    "bones": {
+      "Head": 1.32,
+      "Ear1.L": 1.55,
+      "Ear1.R": 1.55,
+      "Tail1": 1.15
+    },
+    "extras": "whisky"
+  },
+  "jhonny": {
+    "file": "dog-shiba.glb",
+    "length": 0.52,
+    "colors": {
+      "Main": "#efe0c8",
+      "Main_Light": "#f6ecdc",
+      "Black": "#2a1a14"
+    },
+    "bones": {
+      "Head": 1.12,
+      "Ear1.L": 0.2,
+      "Ear1.R": 0.2,
+      "Tail1": 0.9
+    },
+    "extras": "jhonny"
+  },
+  "cadela": {
+    "file": "dog-shiba.glb",
+    "length": 0.44,
+    "colors": {
+      "Main": "#f2ede4",
+      "Main_Light": "#fbf7f1"
+    },
+    "bones": {
+      "Head": 1.25,
+      "Ear1.L": 1.45,
+      "Ear1.R": 1.45
+    },
+    "extras": "cadela"
+  },
+  "monster": {
+    "file": "dog-wolf.glb",
+    "length": 4.6,
+    "colors": {
+      "Main": "#191414",
+      "Main_Light": "#4a1d16",
+      "Nose": "#0b0b0b",
+      "Eyes_Black": "#ff2a1a"
+    },
+    "emissive": {
+      "Eyes_Black": "#ff2010"
+    },
+    "bones": {
+      "Head": 1.15
+    },
+    "extras": "monster"
+  }
+}

@@ -61,7 +61,7 @@ Os 7 originais (Volta chorando, Coração improvável, Don Juan, Rei dos Decibé
 
 ## Modelos 3D
 
-Tudo é procedural (Three.js), com a aparência do elenco baseada nas fotos de referência do documento (as fotos em si não vão pro jogo). O escudo da Concolores (`public/textures/concolores.png`, sem metadados) aparece no prédio, na recepção, na sala do CEO e nas camisas dos devs. Para trocar o HB20, o Whisky, o Jhonny ou o Whisky Monstro por modelos GLB (ex.: os do Sketchfab indicados no documento), veja [`public/models/README.md`](public/models/README.md) — é só colocar os arquivos e listar no `manifest.json`.
+Os cachorros (Whisky, Jhonny, a cadela e o Whisky Monstro) são modelos animados do pack *Ultimate Animated Animals* de **Quaternius** (CC0), adaptados pra cada raça. O HB20, a Kombi do César, o elenco e a cidade são feitos no código (Three.js), com a aparência do elenco baseada nas fotos do documento. O escudo da Concolores (`public/textures/concolores.png`) e as fotos (`public/photos`) estão sem metadados. Detalhes e como trocar modelos em [`public/models/README.md`](public/models/README.md).
 
 ## Tecnologia
 

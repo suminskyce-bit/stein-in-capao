@@ -1,33 +1,39 @@
-# Modelos 3D externos (opcional)
+# Modelos 3D do jogo
 
-O jogo funciona com modelos procedurais. Para trocar pelos modelos do Sketchfab, coloque os
-arquivos `.glb` nesta pasta e liste no `manifest.json`:
+O jogo carrega os arquivos listados em `manifest.json` por cima dos modelos feitos no código.
+Sem o manifest (ou se um arquivo faltar), tudo continua funcionando com os modelos procedurais.
+
+## O que está em uso
+
+| Personagem | Arquivo | Base | Licença |
+|---|---|---|---|
+| Whisky (chihuahua) | `dog-shiba.glb` | Shiba Inu do pack *Ultimate Animated Animals* de **Quaternius** | CC0 (domínio público) |
+| Jhonny (poodle) | `dog-shiba.glb` | mesmo modelo, com pelagem creme, pompons e laço azul | CC0 |
+| Cadela | `dog-shiba.glb` | mesmo modelo, branca com laço rosa | CC0 |
+| Whisky Monstro | `dog-wolf.glb` | Wolf do mesmo pack, preto, olhos vermelhos e espinhos | CC0 |
+
+Os modelos vêm com 12 animações (Idle, Walk, Gallop, Attack, Gallop_Jump, Eating...), que o jogo troca
+sozinho conforme o bicho está parado, andando, correndo ou atacando. As proporções de cada raça
+(cabeça e orelhas de chihuahua, orelhas escondidas no poodle) são feitas mexendo na escala dos ossos
+(`bones` no manifest); as cores, pelo nome do material (`colors`); os acessórios ficam em
+`src/entities/dogExtras.js` e acompanham a animação.
+
+Os arquivos foram convertidos pra GLB e comprimidos com meshopt (`gltf-transform resample` + `meshopt`).
+
+## HB20 e Kombi
+
+O HB20 azul e a Kombi do César são feitos no código (`src/entities/HB20.js` e `src/entities/kombi.js`).
+Os modelos indicados no documento não puderam ser usados: o HB20 do Sketchfab ("Blue Hyundai Hatchback")
+tem download desativado pelo autor, e os cachorros de lá são pagos.
+
+## Como trocar um modelo
+
+1. Exporte em `.glb` (de preferência leve: até ~50 mil triângulos).
+2. Coloque aqui em `public/models/`.
+3. Liste no `manifest.json`, por exemplo:
 
 ```json
-{
-  "hb20":    { "file": "hb20.glb",    "length": 3.94, "rotateY": 0 },
-  "whisky":  { "file": "whisky.glb",  "length": 0.42 },
-  "jhonny":  { "file": "jhonny.glb",  "length": 0.5 },
-  "monster": { "file": "monster.glb", "length": 4.6 },
-  "cadela":  { "file": "cadela.glb",  "length": 0.4 }
-}
+{ "hb20": { "file": "meu-hb20.glb", "length": 3.94, "rotateY": 0, "keepWheels": false } }
 ```
 
-- `length`: comprimento em metros (o modelo é escalado e apoiado no chão automaticamente).
-- `rotateY`: graus, se o modelo vier virado (a frente do jogo é +Z).
-- Se o GLB tiver animação (walk/run), ela toca sozinha.
-
-Referências pedidas no documento:
-- HB20: https://sketchfab.com/3d-models/blue-hyundai-hatchback-527a311106734316966fdd59b4c037d5
-- Whisky: https://sketchfab.com/3d-models/chihuahua-dog-24-68829ae86f104394ba9c8c93ebd19940
-- Jhonny: https://sketchfab.com/3d-models/poodle-dog-big-ffa39efdcd5741a69f9a54a97d2e8d1e
-- Whisky Monstro: https://sketchfab.com/3d-models/monster-dog-4605f7402da542f3af1a84a9fd6d416f
-
-Situação verificada em 01/12/2026 (API do Sketchfab):
-- HB20 ("Blue Hyundai Hatchback", Tonhinho_do_3d): **download desativado pelo autor** (e tem ~1 milhão de faces, pesado demais pra web).
-- Chihuahua dog 24 / 20, Funny dog 29, Lying dog 42 (deep3dstudio): **pagos** (US$ 35–40, licença Standard da loja).
-- Poodle Dog Big (animod): **pago** (US$ 9,99). Monster Dog (JoseDiaz): **pago** (US$ 10).
-
-Por isso o jogo usa os modelos procedurais (o Whisky foi refeito com base nas fotos: chocolate, pelo longo e
-gravatinha xadrez). Se comprar algum, exporte em `.glb`, coloque aqui e liste no `manifest.json`.
-Confira a licença de cada modelo (CC-BY exige crédito ao autor nos créditos do jogo).
+Chaves aceitas: `hb20`, `whisky`, `jhonny`, `cadela`, `monster`. Se o modelo for CC-BY, ponha o crédito do autor aqui.
