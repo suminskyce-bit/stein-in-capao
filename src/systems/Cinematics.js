@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { avatarHTML } from '../data/photos.js';
 import { SPEAKERS } from '../data/characters.js';
 import { ENDINGS } from '../data/endings.js';
 import { buildStein } from '../entities/Stein.js';
@@ -65,7 +66,7 @@ export class Cinematics {
       const [who, text] = s.say;
       const sp = SPEAKERS[who] || SPEAKERS.banhista;
       this.sub.classList.remove('hidden');
-      this.sub.querySelector('.who').innerHTML = `<span style="color:${sp.color}">${sp.emoji} ${sp.name}</span>`;
+      this.sub.querySelector('.who').innerHTML = `<span style="color:${sp.color};display:inline-flex;gap:8px;align-items:center">${avatarHTML(who, sp.emoji, 'av sm')} ${sp.name}</span>`;
       this.sub.querySelector('.txt').textContent = text;
       const npc = this.game.npcs.get(who);
       for (const n of this.game.npcs.list) n.talking = false;

@@ -395,10 +395,40 @@ export class HB20 {
     }
 
     // luz de farol para o fim de tarde
-    this.beam = new THREE.SpotLight('#fff1d6', 0, 26, 0.5, 0.6, 1.2);
+    this.beam = new THREE.SpotLight('#fff1d6', 0, 34, 0.55, 0.55, 1.1);
     this.beam.position.set(0, 0.8, 2);
-    this.beam.target.position.set(0, 0, 10);
+    this.beam.target.position.set(0, 0, 12);
     root.add(this.beam, this.beam.target);
+    // facho visível dos faróis à noite (cone aditivo bem suave) + brilho nas lanternas
+    const coneTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 4;
+      c.height = 64;
+      const x = c.getContext('2d');
+      const gr = x.createLinearGradient(0, 0, 0, 64);
+      // topo do canvas = ponta do cone (junto do farol): forte; base do cone (longe): some
+      gr.addColorStop(0, 'rgba(255,244,214,1)');
+      gr.addColorStop(0.25, 'rgba(255,244,214,0.55)');
+      gr.addColorStop(1, 'rgba(255,244,214,0)');
+      x.fillStyle = gr;
+      x.fillRect(0, 0, 4, 64);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const beamMat = new THREE.MeshBasicMaterial({ map: coneTex, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+    this.cones = [];
+    for (const sx of [-0.62, 0.62]) {
+      const cg = new THREE.ConeGeometry(1.5, 7, 18, 1, true);
+      cg.translate(0, -3.5, 0);
+      cg.rotateX(-Math.PI / 2 + 0.07);
+      const cone = new THREE.Mesh(cg, beamMat);
+      cone.position.set(sx, 0.72, 2.05);
+      cone.renderOrder = 5;
+      cone.visible = false;
+      root.add(cone);
+      this.cones.push(cone);
+    }
 
     this.scene.add(root);
     this.sync();
@@ -430,8 +460,10 @@ export class HB20 {
 
   setHeadlights(on) {
     this.headlights = on;
-    this.headMat.emissiveIntensity = on ? 2.2 : 0.25;
-    this.beam.intensity = on ? 18 : 0;
+    this.headMat.emissiveIntensity = on ? 3.2 : 0.25;
+    this.tailMat.emissiveIntensity = on ? 1.6 : 0.35;
+    this.beam.intensity = on ? 70 : 0;
+    for (const c of this.cones || []) c.visible = on;
   }
 
   setSkin(skin) {

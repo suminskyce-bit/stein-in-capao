@@ -123,6 +123,67 @@ export class AudioEngine {
     if (this.master) this.master.gain.setTargetAtTime(v, this.now, 0.05);
   }
 
+  // ------------------------------------------------- faixas gravadas (mp3)
+  /** Carrega e decodifica uma faixa (fica em cache). */
+  loadClip(url) {
+    this.init();
+    if (!this.ctx) return Promise.reject(new Error('sem áudio'));
+    this.clips = this.clips || new Map();
+    if (!this.clips.has(url)) {
+      const p = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`faixa ${url}: ${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((b) => this.ctx.decodeAudioData(b));
+      p.catch(() => this.clips.delete(url));
+      this.clips.set(url, p);
+    }
+    return this.clips.get(url);
+  }
+
+  /** Toca uma faixa decodificada a partir de `offset` s. A música procedural abaixa enquanto ela toca.
+   *  Retorna { start, stop() }: `start` é o instante (relógio do áudio) que corresponde ao 0 da faixa. */
+  playClip(buffer, { offset = 0, gain = 0.9 } = {}) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const g = ctx.createGain();
+    g.gain.value = gain * this.musicVolume;
+    src.connect(g).connect(this.master);
+    const at = ctx.currentTime + 0.06;
+    src.start(at, Math.max(0, offset));
+    const h = {
+      start: at - offset,
+      stopped: false,
+      stop: () => {
+        if (h.stopped) return;
+        h.stopped = true;
+        g.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+        try {
+          src.stop(ctx.currentTime + 0.4);
+        } catch {
+          /* já parou */
+        }
+        if (this.clipActive === h) {
+          this.clipActive = null;
+          this.clipDuck = 1;
+        }
+      },
+    };
+    src.onended = () => {
+      h.stopped = true;
+      if (this.clipActive === h) {
+        this.clipActive = null;
+        this.clipDuck = 1;
+      }
+    };
+    this.clipActive?.stop();
+    this.clipActive = h;
+    this.clipDuck = 0.05;
+    return h;
+  }
+
   // ---------------------------------------------------------------- música
   setMode(mode, track) {
     if (track !== undefined) this.track = track;
@@ -156,7 +217,7 @@ export class AudioEngine {
     } else if (this.mode === 'menu') gain = 0.22;
     else if (this.mode === 'sad') gain = 0.5;
     else if (this.mode === 'party') gain = 0.5;
-    gain *= duck * this.musicVolume;
+    gain *= duck * this.musicVolume * (this.clipDuck ?? 1);
     this.musicOut.gain.setTargetAtTime(gain, this.now, 0.08);
     this.musicFilter.frequency.setTargetAtTime(cutoff, this.now, 0.08);
   }

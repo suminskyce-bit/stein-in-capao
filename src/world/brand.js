@@ -1,5 +1,6 @@
 import { makeCanvas, toTexture } from './textures.js';
 import { rng } from '../core/util.js';
+import { PHOTOS } from '../data/photos.js';
 
 // Marca da Concolores: o escudo oficial (public/textures/concolores.png, sem metadados) e os
 // quadros ilustrados da sala do CEO. As texturas nascem com um desenho provisório e se redesenham
@@ -20,6 +21,31 @@ function withCrest(fn) {
   crestImg = new Image();
   crestImg.onload = () => waiting.splice(0).forEach((f) => f(crestImg));
   crestImg.src = CREST_URL;
+}
+
+
+/** Troca o desenho provisório pela foto quando ela carregar (recorte "cover" + legenda). */
+function swapToPhoto(c, x, tex, url, caption, extra) {
+  if (typeof Image === 'undefined') return;
+  const img = new Image();
+  img.onload = () => {
+    const { width: w, height: h } = c;
+    const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const iw = img.naturalWidth * k;
+    const ih = img.naturalHeight * k;
+    x.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+    if (caption) {
+      x.fillStyle = 'rgba(0,0,0,0.45)';
+      x.fillRect(0, h - 34, w, 34);
+      x.fillStyle = '#fff';
+      x.font = '700 20px "Lilita One", sans-serif';
+      x.textAlign = 'left';
+      x.fillText(caption, 12, h - 10);
+    }
+    extra?.();
+    tex.needsUpdate = true;
+  };
+  img.src = url;
 }
 
 const GREEN = '#1f6b2e';
@@ -98,7 +124,7 @@ export function crestTexture(bg = null, w = 256, h = 340) {
 
 // Quadro "foto do time" na parede do CEO: a galera da Concolores de camisa preta e gola vermelha
 // na escadaria, com luz de fim de tarde. Ilustração (não é foto de ninguém).
-export function teamPhotoTexture(w = 768, h = 576) {
+export function teamPhotoTexture(w = 640, h = 676) {
   const [c, x] = makeCanvas(w, h);
   const tex = toTexture(c, { repeat: false });
   const r = rng(77);
@@ -203,12 +229,16 @@ export function teamPhotoTexture(w = 768, h = 576) {
     tex.needsUpdate = true;
   };
   draw(null);
-  withCrest(draw);
+  // a foto de verdade do time na escadaria substitui a ilustração assim que carrega
+  swapToPhoto(c, x, tex, PHOTOS.time, 'TIME CONCOLORES', () => withCrest((im) => {
+    x.drawImage(im, w - 70, h - 120, 56, 75);
+    tex.needsUpdate = true;
+  }));
   return tex;
 }
 
 // Porta-retrato da amada do CEO na mesa: ilustração em tons quentes com um ursinho de pelúcia.
-export function lovedPhotoTexture(w = 200, h = 250) {
+export function lovedPhotoTexture(w = 220, h = 280) {
   const [c, x] = makeCanvas(w, h);
   const g = x.createRadialGradient(w * 0.6, h * 0.3, 10, w * 0.5, h * 0.5, h * 0.8);
   g.addColorStop(0, '#ffc27a');
@@ -270,5 +300,7 @@ export function lovedPhotoTexture(w = 200, h = 250) {
   x.font = '700 20px "Lilita One", sans-serif';
   x.textAlign = 'center';
   x.fillText('Luiza ♥', w / 2, h - 12);
-  return toTexture(c, { repeat: false });
+  const tex = toTexture(c, { repeat: false });
+  swapToPhoto(c, x, tex, PHOTOS.luiza, 'Luiza ♥');
+  return tex;
 }

@@ -155,9 +155,11 @@ export class Game {
     });
   }
   setClock(h) {
+    if (h < 6) h += 24; // 1h = 25h no relógio do dia
     this.state.clock.hour = h;
     this.world.setHour(h, { finale: !!this.state.flags.voltaFinal, force: true });
     this.car.setHeadlights(h >= 18.6);
+    this.npcs.setNight(h >= 20);
   }
   skipTo(h) {
     if (this.clock.hour >= h) return;
@@ -474,6 +476,7 @@ export class Game {
     this.phone.close();
     this.mini2.el.classList.add('hidden');
     this.mini2.active = null;
+    this.mini2.clip?.stop();
     this.cinema.stopTimers();
     this.cinema.clearFx();
     if (this.cinema.active) this.cinema.finish();
@@ -1671,6 +1674,7 @@ export class Game {
         this.hud.alert('🪩 22h: COMEÇOU A FESTA NA LAJE DO CAPÃO!', 'Pista oeste, perto da Delegacia. Até as 2h. Leva dinheiro pras bebidas!', 'info', 6);
       } else if (e.type === 'night') {
         this.car.setHeadlights(true);
+        this.npcs.setNight(true);
         this.hud.alert('🌙 Anoiteceu em Capão', 'O sol foi embora: sem risco de insolação até amanhã.', 'info', 4);
       } else if (e.type === 'end') return this.endDay('2h');
       else if (e.type === 'hour') {

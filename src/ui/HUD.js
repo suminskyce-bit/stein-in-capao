@@ -343,8 +343,9 @@ export class HUD {
     const sun = s.sun;
     this.sunBar.style.width = sun.exposure + '%';
     const lvl = sunLevel(sun.exposure);
-    this.sunLvl.textContent = SUN_LEVELS[lvl];
-    this.sunLvl.style.color = ['#8bd450', '#ffd23f', '#ff9f1c', '#ff4d4d'][lvl];
+    const noite = (s.clock?.hour ?? 10) >= 19.5;
+    this.sunLvl.textContent = noite && lvl === 0 ? '🌙 Noite' : SUN_LEVELS[lvl];
+    this.sunLvl.style.color = noite && lvl === 0 ? '#9fb4ff' : ['#8bd450', '#ffd23f', '#ff9f1c', '#ff4d4d'][lvl];
     const drops = Math.round(sun.hydration / 20);
     this.drops.textContent = '💧'.repeat(drops) + '·'.repeat(5 - drops);
     const chips = [];

@@ -1,4 +1,5 @@
 import { CONTACTS, MESSAGES, headlines } from '../data/phone.js';
+import { avatarHTML } from '../data/photos.js';
 import { ROMANCE } from '../data/cast.js';
 import { SPEAKERS } from '../data/characters.js';
 import { fmtHour } from '../systems/Clock.js';
@@ -111,14 +112,14 @@ export class Phone {
           .map((k) => {
             const last = threads[k][threads[k].length - 1];
             const pending = threads[k].some((m) => m.replies && s.phone.replied[m.id] === undefined);
-            return `<button class="ph-row" data-a="thread" data-v="${k}"><b>${CONTACTS[k]?.emoji || '👤'}</b><span><strong>${CONTACTS[k]?.name || k}</strong><small>${last.text.slice(0, 60)}…</small></span>${s.phone.unread[k] ? `<i>${s.phone.unread[k]}</i>` : pending ? '<i class="p">!</i>' : ''}</button>`;
+            return `<button class="ph-row" data-a="thread" data-v="${k}"><b>${avatarHTML(k, CONTACTS[k]?.emoji || '👤')}</b><span><strong>${CONTACTS[k]?.name || k}</strong><small>${last.text.slice(0, 60)}…</small></span>${s.phone.unread[k] ? `<i>${s.phone.unread[k]}</i>` : pending ? '<i class="p">!</i>' : ''}</button>`;
           })
           .join('');
     } else if (app === 'thread') {
       const k = this.thread;
       s.phone.unread[k] = 0;
       const msgs = MESSAGES.filter((m) => m.from === k && s.phone.got[m.id]);
-      body = `<div class="ph-title"><button data-a="app" data-v="msgs">‹</button> ${CONTACTS[k]?.emoji} ${CONTACTS[k]?.name}</div><div class="ph-thread">` +
+      body = `<div class="ph-title"><button data-a="app" data-v="msgs">‹</button> ${avatarHTML(k, CONTACTS[k]?.emoji, 'av sm')} ${CONTACTS[k]?.name}</div><div class="ph-thread">` +
         msgs
           .map((m) => {
             const r = s.phone.replied[m.id];
@@ -146,14 +147,14 @@ export class Phone {
             const v = rel[k];
             const sp = SPEAKERS[k] || CONTACTS[k] || { name: k, emoji: '👤' };
             const hearts = ROMANCE.includes(k) ? ' 💘' : '';
-            return `<div class="ph-row"><b>${sp.emoji}</b><span><strong>${sp.name}${hearts}</strong><small class="relbar"><i style="width:${Math.min(100, Math.max(0, v * 6))}%;background:${v < 0 ? '#ff5d5d' : '#8bd450'}"></i></small></span><em>${v > 0 ? '+' : ''}${v}</em></div>`;
+            return `<div class="ph-row"><b>${avatarHTML(k, sp.emoji)}</b><span><strong>${sp.name}${hearts}</strong><small class="relbar"><i style="width:${Math.min(100, Math.max(0, v * 6))}%;background:${v < 0 ? '#ff5d5d' : '#8bd450'}"></i></small></span><em>${v > 0 ? '+' : ''}${v}</em></div>`;
           })
           .join('') + '</div>';
     } else if (app === 'invites') {
       const inv = MESSAGES.filter((m) => m.invite && s.phone.got[m.id]);
       body = `<div class="ph-title">💌 Convites</div><div class="ph-list">
         <div class="ph-row"><b>🪩</b><span><strong>Festa na Laje do Capão</strong><small>Toda noite das 22h às 2h • Pista oeste, perto da Delegacia</small></span></div>
-        ${inv.map((m) => `<div class="ph-row"><b>${CONTACTS[m.from].emoji}</b><span><strong>${m.invite.title}</strong><small>${m.invite.when} • de ${CONTACTS[m.from].name}</small></span></div>`).join('')}
+        ${inv.map((m) => `<div class="ph-row"><b>${avatarHTML(m.from, CONTACTS[m.from].emoji)}</b><span><strong>${m.invite.title}</strong><small>${m.invite.when} • de ${CONTACTS[m.from].name}</small></span></div>`).join('')}
         ${s.flags.cebolyDate ? '<div class="ph-row"><b>🍝</b><span><strong>Jantar no Ristorante Ceboly</strong><small>Mesa para dois • alguém especial</small></span></div>' : ''}
       </div>`;
     } else if (app === 'quests') {

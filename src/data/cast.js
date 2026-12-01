@@ -61,7 +61,7 @@ export const CAST = [
   },
   {
     id: 'giovani',
-    spec: { person: true, height: 1.8, skin: '#d9a684', hair: { style: 'medium', color: '#141414' }, beard: 'full', beardColor: '#141414', top: 'jersey', topColor: '#1f4e9c', top2: '#f4f4f4', bottom: 'pants', bottomColor: '#222', seed: 41 },
+    spec: { person: true, height: 1.8, skin: '#d9a684', hair: { style: 'wavyLong', color: '#141210' }, beard: 'full', beardColor: '#141414', top: 'tee', topColor: '#1f2d55', bottom: 'pants', bottomColor: '#222', seed: 41 },
     at: () => ({ x: -55, z: 128.5, h: PI / 2 }),
     phases: [5, 6],
     dialog: () => 'giovani',
@@ -82,7 +82,7 @@ export const CAST = [
   },
   {
     id: 'caletti',
-    spec: { person: true, height: 1.74, skin: '#c08a62', hair: { style: 'emo', color: '#121212', tips: '#d90429' }, top: 'jersey', kit: 'concolores', topColor: '#141414', bottom: 'pants', bottomColor: '#1b1b1b', chain: '#c0c0c0', eye: '#3a2a1a', seed: 71, smile: -0.3 },
+    spec: { person: true, height: 1.74, skin: '#c08a62', hair: { style: 'wavy', color: '#1a1210', tips: '#c1121f' }, top: 'jersey', kit: 'concolores', topColor: '#141414', bottom: 'pants', bottomColor: '#1b1b1b', chain: '#c0c0c0', eye: '#3a2a1a', seed: 71, smile: -0.3 },
     at: () => ({ x: -3.5, z: 140 + 12, h: PI / 2, pose: 'phone' }),
     phases: [4, 5, 6],
     dialog: () => 'caletti',
@@ -103,21 +103,21 @@ export const CAST = [
   },
   {
     id: 'felipe',
-    spec: { person: true, height: 1.8, build: 'heavy', skin: '#efc5a5', hair: { style: 'manbun', color: '#5a3a22' }, beard: 'stubble', top: 'tank', topColor: '#151515', bottom: 'shorts', bottomColor: '#111', seed: 101, smile: 1 },
+    spec: { person: true, height: 1.8, build: 'heavy', skin: '#efc5a5', hair: { style: 'wavyLong', color: '#5a3a22' }, top: 'tank', topColor: '#151515', bottom: 'shorts', bottomColor: '#111', seed: 101, smile: 1 },
     at: (d, g) => S(g, 'academia', 'felipe', PI / 2),
     phases: ALL,
     dialog: () => 'felipe',
   },
   {
     id: 'pereira',
-    spec: { person: true, height: 1.76, build: 'muscle', skin: '#a8704a', hair: { style: 'short', color: '#111' }, top: 'tank', topColor: '#d62828', bottom: 'shorts', bottomColor: '#003049', barefoot: true, seed: 111, prop: 'megaphone' },
+    spec: { person: true, height: 1.76, build: 'muscle', skin: '#a8704a', hair: { style: 'short', color: '#111' }, top: 'tee', topColor: '#f4f4f4', top2: '#1d2b53', bottom: 'shorts', bottomColor: '#003049', barefoot: true, seed: 111, prop: 'megaphone' },
     at: () => ({ x: 70, z: -20, h: PI / 2 }),
     phases: [3, 4, 5, 6],
     dialog: () => 'pereira',
   },
   {
     id: 'luiz',
-    spec: { person: true, height: 1.74, build: 'xheavy', skin: '#f1cbb0', hair: { style: 'medium', color: '#161210' }, glasses: 'reading', beard: 'stubble', top: 'tank', topColor: '#111', bottom: 'pants', bottomColor: '#2f4a78', lenco: '#c1121f', seed: 121 },
+    spec: { person: true, height: 1.74, build: 'xheavy', skin: '#f1cbb0', hair: { style: 'wavy', color: '#161210' }, glasses: 'reading', beard: 'stubble', top: 'tank', topColor: '#111', bottom: 'pants', bottomColor: '#2f4a78', lenco: '#c1121f', seed: 121 },
     at: () => ({ x: -1.5, z: 58, h: PI / 2, pose: 'guitar' }),
     phases: [3, 4, 5, 6],
     dialog: () => 'luiz',
@@ -138,7 +138,7 @@ export const CAST = [
   },
   {
     id: 'lucas',
-    spec: { person: true, height: 1.75, skin: '#f1cdb4', hair: { style: 'short', color: '#1a1410' }, eye: '#2f8f4f', top: 'jersey', kit: 'concolores', topColor: '#141414', bottom: 'pants', bottomColor: '#14213d', seed: 151, browTilt: 1.5, smile: -0.6 },
+    spec: { person: true, height: 1.75, skin: '#e8bd9c', hair: { style: 'short', color: '#2a1d15' }, eye: '#2f8f4f', top: 'jersey', kit: 'concolores', topColor: '#141414', bottom: 'pants', bottomColor: '#14213d', seed: 151, browTilt: 1.5, smile: -0.6 },
     at: (d, g) => S(g, 'devs', 'lucas', PI, { pose: 'sit', seat: 0.48 }),
     phases: ALL,
     dialog: () => 'lucas',

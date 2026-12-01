@@ -1,0 +1,22 @@
+import { H } from './_h.mjs';
+export default async (ctx) => {
+  const { page, shot, wait } = ctx;
+  const h = H(ctx);
+  await h.newGame();
+  await h.ev(() => { window.__STEIN__.gotoPhase(2); });
+  await wait(800); await h.skipAll(); await wait(400); await h.skipAll();
+  await h.ev(() => { const S = window.__STEIN__; S.setClock(21.3); S.placeCar(-9.5, 40, Math.PI); S.teleport(-11, 40); });
+  await wait(1500);
+  await h.press('KeyE');
+  await wait(1500);
+  await shot('n7_farol');
+  console.log(JSON.stringify(await h.ev(() => { const g = window.__STEIN__.game; return { night: g.npcs.nightMode, vis: g.npcs.list.filter((n) => n.ambient && n.active).length, tot: g.npcs.list.filter((n) => n.ambient).length }; })));
+  await h.ev(() => window.__STEIN__.setClock(1.2));
+  await wait(2000);
+  await h.press('KeyE');
+  await wait(800);
+  await h.ev(() => { window.__STEIN__.teleport(40, -40); window.__STEIN__.camYaw(Math.PI / 2); });
+  await wait(9000);
+  await shot('n8_madrugada');
+  console.log(JSON.stringify(await h.ev(() => ({ hour: window.__STEIN__.game.state.clock.hour }))));
+};

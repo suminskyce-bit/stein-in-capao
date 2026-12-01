@@ -507,16 +507,24 @@ export class Places {
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), this.timerMat);
       R.add(scr, -3.86, 1.12, -0.6).rotation.y = Math.PI / 2;
       mon.castShadow = true;
-      const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), new THREE.MeshStandardMaterial({ map: lovedPhotoTexture() }));
-      R.add(frame, -3.9, 0.98, 0.7).rotation.y = Math.PI / 2 + 0.3;
-      R.box(-3.95, 0.98, 0.7, 0.04, 0.3, 0.24, std('#c9a227', { metalness: 0.8 }));
+      // porta-retrato da Luiza virado pra cadeira do CEO (e pra quem entra)
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.32), new THREE.MeshBasicMaterial({ map: lovedPhotoTexture() }));
+      const fr = new THREE.Group();
+      fr.position.set(-3.9, 1.0, 0.7);
+      fr.rotation.y = Math.PI / 2 + 0.3;
+      R.add(fr, -3.9, 1.0, 0.7);
+      fr.add(frame);
+      frame.position.z = 0.012;
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.02), std('#c9a227', { metalness: 0.8 }));
+      fr.add(back);
+      fr.rotation.x = -0.12;
       // cadeira de presidente
       R.box(-4.6, 0.55, 0, 0.7, 0.1, 0.7, std('#111'));
       R.box(-5.0, 1.1, 0, 0.1, 1.1, 0.7, std('#111'));
       // parede do CEO: a foto do time no centro e o escudo da Concolores dos dois lados
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.95), new THREE.MeshBasicMaterial({ map: teamPhotoTexture() }));
-      R.add(q, -6.9, 2.0, 0).rotation.y = Math.PI / 2;
-      R.box(-6.98, 2.0, 0, 0.04, 2.15, 2.8, std('#c9a227', { metalness: 0.7 }));
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.0), new THREE.MeshBasicMaterial({ map: teamPhotoTexture() }));
+      R.add(q, -6.9, 1.95, 0).rotation.y = Math.PI / 2;
+      R.box(-6.98, 1.95, 0, 0.04, 2.2, 2.1, std('#c9a227', { metalness: 0.7 }));
       for (const z of [-2.6, 2.6]) {
         const cr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 1.26), new THREE.MeshBasicMaterial({ map: crestTexture('#0f1d17'), transparent: true }));
         R.add(cr, -6.9, 2.1, z).rotation.y = Math.PI / 2;

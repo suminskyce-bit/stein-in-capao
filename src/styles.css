@@ -372,3 +372,8 @@ kbd { font-family: var(--title); font-size: 11px; background: rgba(255,255,255,.
 .tbtns { grid-template-columns: repeat(3, 56px); }
 .tbtn { width: 56px; height: 56px; }
 @media (max-width: 760px) { .hud-top { top: auto; bottom: 330px; right: 10px; } .hud-top .ht { font-size: 12px; padding: 3px 9px; } }
+
+/* fotos do elenco (avatares) */
+img.av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; display: block; border: 2px solid rgba(255,255,255,.75); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+img.av.sm { width: 24px; height: 24px; display: inline-block; vertical-align: middle; }
+.dialog .d-name img.av { width: 42px; height: 42px; margin: -8px 0 -8px -6px; }

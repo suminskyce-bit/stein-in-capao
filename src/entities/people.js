@@ -242,6 +242,36 @@ function hairGeo(style, hr, seed = 3) {
         parts.push(tail);
         break;
       }
+      case 'wavy':
+      case 'wavyLong': {
+        // ondulado repartido no meio: 'wavy' até a orelha/nuca, 'wavyLong' até o ombro
+        const long = style === 'wavyLong';
+        cap(0.52, -0.52, 1.1);
+        seg(0.35, long ? 0.78 : 0.66, front + 1.25, front + Math.PI * 2 - 1.25, 1.11);
+        if (long) {
+          const g = new THREE.CylinderGeometry(hr * 1.02, hr * 1.16, hr * 1.5, 20, 1, true, 1.3, Math.PI * 2 - 2.6);
+          g.translate(0, -hr * 0.6, -hr * 0.06);
+          parts.push(g);
+        }
+        // ondas: mechas pequenas e sobrepostas coladas no volume (sem virar "bolota")
+        const nB = long ? 70 : 46;
+        for (let i = 0; i < nB; i++) {
+          const a0 = long ? 1.3 : 1.45;
+          const a = a0 + r() * (Math.PI * 2 - 2 * a0);
+          const y = long ? hr * (0.3 - r() * 1.6) : hr * (0.4 - r() * 0.75);
+          const R = long ? hr * (1.0 + (0.3 - y / hr) * 0.08 + r() * 0.06) : hr * (1.06 + r() * 0.05);
+          const g = new THREE.IcosahedronGeometry(hr * (0.12 + r() * 0.05), 1);
+          g.scale(0.9, 1.6, 0.7);
+          g.rotateZ((r() - 0.5) * 0.6);
+          g.translate(Math.sin(a) * R, y, Math.cos(a) * R - hr * 0.05);
+          parts.push(g);
+        }
+        // risca no meio: mechas emoldurando o rosto, abertas pros lados (não tapam os olhos)
+        for (const sd of [-1, 1]) {
+          for (let i = 0; i < 3; i++) strand(0.17 * Math.PI, front + sd * (0.55 + i * 0.22), hr * (0.18 + i * 0.1), hr * 0.1, 0.25, sd * (0.9 + i * 0.12));
+        }
+        break;
+      }
       case 'long':
       case 'ponytail':
       case 'bun': {
@@ -271,6 +301,24 @@ function hairGeo(style, hr, seed = 3) {
     }), false);
     m.computeVertexNormals();
     return m;
+  });
+}
+
+/** Pontas coloridas pros cabelos ondulados (anel de mechas na altura onde o cabelo termina). */
+function wavyTipsGeo(hr, long, seed) {
+  return G(`wtips_${hr}_${long}_${seed}`, () => {
+    const parts = [];
+    const r = rng(seed * 7 + 1);
+    const y0 = long ? -hr * 1.3 : -hr * 0.38;
+    for (let i = 0; i < 26; i++) {
+      const a = 1.6 + (i / 25) * (Math.PI * 2 - 3.2) + (r() - 0.5) * 0.1;
+      const R = hr * (long ? 1.15 : 1.08);
+      const g = new THREE.IcosahedronGeometry(hr * (0.1 + r() * 0.04), 1);
+      g.scale(0.9, 1.5, 0.7);
+      g.translate(Math.sin(a) * R, y0 - r() * hr * 0.12, Math.cos(a) * R - hr * 0.05);
+      parts.push(g);
+    }
+    return mergeGeometries(parts, false);
   });
 }
 
@@ -533,7 +581,7 @@ export function buildPerson(spec) {
     const hm = add(head, hg, hairM);
     hm.position.y = 0;
   }
-  if (spec.hair?.tips) add(head, tipsGeo(hr), mat(spec.hair.tips, { roughness: 0.8 }));
+  if (spec.hair?.tips) add(head, hs === 'wavy' || hs === 'wavyLong' ? wavyTipsGeo(hr, hs === 'wavyLong', spec.seed || 3) : tipsGeo(hr), mat(spec.hair.tips, { roughness: 0.8 }));
   // barba volumosa / cavanhaque
   if (spec.beard === 'full' || spec.beard === 'goatee') {
     const bm = mat(spec.beardColor || hairC, { roughness: 0.95 });

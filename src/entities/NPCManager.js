@@ -203,7 +203,28 @@ export class NPCManager {
         n.gate = GATES.indexOf(g);
       });
     }
+    if (!opts.finale) this.setNight((this.game.state?.clock?.hour ?? 10) >= 20);
     for (const n of this.list) this.sync(n);
+  }
+
+  /** De noite a areia esvazia (quem tomava sol, o vôlei e o vendedor vão embora) e sobra pouca gente correndo;
+   *  o calçadão e as rodinhas de conversa continuam. */
+  setNight(on) {
+    this.nightMode = on;
+    const gone = ['lie', 'sit', 'volley', 'beach', 'vendor'];
+    let jog = 1;
+    for (const n of this.list) {
+      if (!n.ambient || n.staged || !n.base) continue;
+      const b = n.base.behavior;
+      let hide = on && gone.includes(b);
+      if (on && b === 'jog') hide = jog-- <= 0;
+      if (hide) {
+        n.active = false;
+        n.group.visible = false;
+      } else if (!n.active && !on) {
+        n.active = true;
+      }
+    }
   }
 
   get(id) {

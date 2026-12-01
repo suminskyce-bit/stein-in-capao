@@ -67,7 +67,7 @@ export class Dialogue {
     const npc = g.npcs.get(sp.id) || g.npcs.get(this.npcId);
     if (npc && sp.id !== 'stein') npc.talking = true;
     g.player.talking = sp.id === 'stein';
-    this.ui.show({ name: sp.name, color: sp.color, emoji: sp.emoji, text, choices, isStein: sp.id === 'stein' });
+    this.ui.show({ id: sp.id, name: sp.name, color: sp.color, emoji: sp.emoji, text, choices, isStein: sp.id === 'stein' });
   }
 
   advance() {

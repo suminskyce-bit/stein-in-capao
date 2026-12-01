@@ -197,6 +197,7 @@ export class SkySystem {
   }
 
   applyHour(h, force = false) {
+    if (h < 6) h += 24; // 0h–2h são a madrugada do mesmo dia (o relógio vai das 8h às 26h)
     this.hour = h;
     const p = presetAt(h);
     this.preset = p;

@@ -857,7 +857,7 @@ export class World {
       this.nightLight.castShadow = false;
       this.scene.add(this.nightLight);
     }
-    this.nightLight.intensity = n * 55;
+    this.nightBase = n;
   }
 
   // ----------------------------------------------------------- marcadores
@@ -962,7 +962,13 @@ export class World {
 
   update(dt, camera, focus) {
     this.t += dt;
-    if (this.nightLight && this.nightLight.intensity > 0) this.nightLight.position.set(focus.x - 2, 7, focus.z + 1);
+    if (this.nightLight) {
+      // "poste" que acompanha o jogador: forte na avenida/calçadão, fraco na areia (lá só tem a lua)
+      const onSand = focus.x > 30;
+      const want = (this.nightBase || 0) * (onSand ? 9 : 30);
+      this.nightLight.intensity += (want - this.nightLight.intensity) * 0.08;
+      if (this.nightLight.intensity > 0.05) this.nightLight.position.set(focus.x - 2, 7, focus.z + 1);
+    }
     this.sea.update(this.t);
     this.sky.update(dt, camera, focus);
     const pulse = (Math.sin(this.t * 3) + 1) / 2;

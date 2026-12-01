@@ -1,3 +1,4 @@
+import { avatarHTML } from '../data/photos.js';
 /** Caixa de diálogo com efeito de máquina de escrever, escolhas numeradas e cadeados. */
 export class DialogUI {
   constructor(root, audio) {
@@ -22,10 +23,10 @@ export class DialogUI {
     });
   }
 
-  show({ name, color, emoji, text, choices, isStein }) {
+  show({ id, name, color, emoji, text, choices, isStein }) {
     this.visible = true;
     this.el.classList.remove('hidden');
-    this.nameEl.innerHTML = `<span>${emoji || ''}</span><span style="color:${color}">${name}</span>`;
+    this.nameEl.innerHTML = `<span>${avatarHTML(id, emoji || '', 'av')}</span><span style="color:${color}">${name}</span>`;
     this.full = text || '';
     this.shown = 0;
     this.typing = true;

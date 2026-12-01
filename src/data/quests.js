@@ -239,12 +239,17 @@ async function guitarGame(g, S) {
     P.heading = Math.atan2(luiz.x - P.pos.x, luiz.z - P.pos.z);
     luiz.pose = 'guitar';
   }
-  const r = await S.game('guitar');
+  const crowd = g.npcs.list.filter((n) => n.active && !n.staged && n.group.visible && Math.hypot(n.x - P.pos.x, n.z - P.pos.z) < 18).slice(0, 4);
+  const r = await S.game('guitar', { song: 'boina' });
   const q = r?.q || 0;
+  for (const n of crowd) g.bubbles.say(n, q > 0.5 ? ['👏👏👏', 'BOINA! BOINA!', 'Mais uma!', '🔥'][crowd.indexOf(n) % 4] : '👏', 2.6, 'good');
   const cash = Math.round(q * 140);
   if (r?.ok) {
     g.cinema.burst(V(P.pos.x, 2, P.pos.z), g.cinema.sparkTex, 14, { size: 0.4, speed: 2 });
-    await S.scene([['luiz', `BAH, QUE SOM! A galera jogou R$ ${cash} no chapéu! Metade é tua, parceiro... tá, é tudo teu!`]]);
+    await S.scene([
+      ['luiz', r.combo >= 25 ? `QUE DUPLA! Combo de ${r.combo}, tchê! A boina até arrepiou.` : 'Bah, cantamos junto o refrão todinho!'],
+      ['luiz', `A galera jogou R$ ${cash} no chapéu! Metade é tua, parceiro... tá, é tudo teu!`],
+    ]);
     S.money(cash, 'show na orla');
     g.applyFx({ popularity: Math.round(4 + q * 6), charisma: 2 });
     g.addRel('luiz', 4);

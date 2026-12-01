@@ -209,11 +209,11 @@ export const DIALOGUES2 = {
       procurando: { who: 'luiz', text: 'Achou minha boina? Perto da guarita do Posto 7, na areia, pro norte...', end: true },
       devolve: {
         who: 'luiz',
-        text: 'A MINHA BOINA! Tu é um anjo de 1,50, tchê! Toma R$ 60. E agora... bora fazer um som juntos? Eu na guitarra, tu no ritmo!',
+        text: 'A MINHA BOINA! Tu é um anjo de 1,50, tchê! Toma R$ 60. Sabe que quando ela sumiu eu fiz até uma música? "Boina de Matheus Luiz". Bora tocar e cantar juntos? Eu puxo, tu vai no ritmo e no refrão!',
         action: 'luizReward',
         choices: [{ t: '🎸 Bora tocar!', action: 'quest:guitar', end: true }, { t: 'Depois a gente toca.', end: true }],
       },
-      depois: { who: 'luiz', text: 'Quando quiser tocar de novo, é só chegar, parceiro!', choices: [{ t: '🎸 Tocar com o Luiz', action: 'quest:guitar', end: true }, { t: 'Valeu, Luiz!', end: true }] },
+      depois: { who: 'luiz', text: 'Quando quiser cantar "Boina de Matheus Luiz" de novo, é só chegar, parceiro!', choices: [{ t: '🎸 Tocar "Boina" com o Luiz', action: 'quest:guitar', end: true }, { t: 'Valeu, Luiz!', end: true }] },
     },
   },
   tonho: {

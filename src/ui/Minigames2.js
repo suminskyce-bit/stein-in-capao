@@ -1,5 +1,8 @@
 // Minigames novos: academia (supino, esteira, halteres), guitarra do Luiz (jogo de ritmo em 4
 // pistas) e o confronto de estratégia na Concolores (paintball atrás de cobertura).
+import { BOINA } from '../data/boinaChart.js';
+
+const BASE = import.meta.env?.BASE_URL || '/';
 
 export class MiniGames2 {
   constructor(root, game) {
@@ -77,25 +80,92 @@ export class MiniGames2 {
 
   // ----------------------------------------------------------- guitarra
   initGuitar() {
-    const bpm = 112;
-    this.beat = 60 / bpm;
+    const song = this.opts.song === 'boina' ? BOINA : null;
+    this.song = song;
     this.notes = [];
-    const pattern = [0, 1, 2, 1, 3, 2, 1, 0, 0, 2, 3, 3, 1, 2, 0, 1, 3, 2, 2, 0, 1, 1, 3, 0, 2, 3, 1, 0];
-    pattern.forEach((lane, i) => this.notes.push({ lane, t: 2.2 + i * this.beat * (i % 7 === 6 ? 1.5 : 1), hit: null }));
-    this.dur = this.notes[this.notes.length - 1].t + 1.2;
+    if (song) {
+      // música de verdade: as notas seguem a partitura tirada da faixa e o tempo vem do relógio do áudio
+      song.notes.forEach(([t, lane]) => this.notes.push({ lane, t, hit: null }));
+      this.dur = song.dur;
+      this.clip = null;
+      this.buf = null;
+      this.loadFail = false;
+      this.sung = 0;
+      this.g.audio
+        .loadClip(BASE + song.url)
+        .then((b) => (this.buf = b))
+        .catch(() => (this.loadFail = true));
+    } else {
+      const bpm = 112;
+      this.beat = 60 / bpm;
+      const pattern = [0, 1, 2, 1, 3, 2, 1, 0, 0, 2, 3, 3, 1, 2, 0, 1, 3, 2, 2, 0, 1, 1, 3, 0, 2, 3, 1, 0];
+      pattern.forEach((lane, i) => this.notes.push({ lane, t: 2.2 + i * this.beat * (i % 7 === 6 ? 1.5 : 1), hit: null }));
+      this.dur = this.notes[this.notes.length - 1].t + 1.2;
+      this.g.audio.setMode('stereo', 1);
+    }
     this.score = 0;
     this.combo = 0;
+    this.best = 0;
     const lanes = ['A', 'S', 'D', 'F'];
-    this.el.innerHTML = `<h3>🎸 Tocando com o Luiz Gaudério</h3><p>Aperte a tecla da pista quando a nota encostar na linha. Vanerão eletrônico, tchê!</p>
+    const title = song ? `🎸 "${song.title}" com o Luiz` : '🎸 Tocando com o Luiz Gaudério';
+    const sub = song
+      ? 'A música que o Luiz fez pra boina dele! Aperte a tecla da pista quando a nota encostar na linha e cante junto no refrão.'
+      : 'Aperte a tecla da pista quando a nota encostar na linha. Vanerão eletrônico, tchê!';
+    this.el.innerHTML = `<h3>${title}</h3><p>${sub}</p>
       <div class="hwy">${lanes.map((l, i) => `<div class="ln l${i}"><div class="hit"></div><b>${l}</b></div>`).join('')}</div>
-      <div class="row2">${lanes.map((l) => `<button class="btn" data-k="Key${l}">${l}</button>`).join('')}</div><div class="score">Prepare-se...</div>`;
+      <div class="row2">${lanes.map((l) => `<button class="btn" data-k="Key${l}">${l}</button>`).join('')}</div><div class="score">${song ? 'Afinando a guitarra...' : 'Prepare-se...'}</div>`;
     this.noteEls = this.notes.map((n) => {
       const d = document.createElement('i');
       d.className = 'note';
       this.q(`.l${n.lane}`).appendChild(d);
       return d;
     });
-    this.g.audio.setMode('stereo', 1);
+  }
+
+  /** Relógio da guitarra com música: espera a faixa carregar e recomeça do ponto certo depois de uma pausa. */
+  songClock() {
+    const A = this.g.audio;
+    const now = performance.now();
+    const gap = this.lastReal ? now - this.lastReal : 0;
+    this.lastReal = now;
+    if (this.loadFail) {
+      // sem a faixa (offline): segue no tempo do jogo mesmo
+      if (!this.fallback) {
+        this.fallback = true;
+        this.t = 0;
+        A.setMode('stereo', 1);
+      }
+      return true;
+    }
+    if (!this.clip) {
+      if (!this.buf || !A.ctx) return false;
+      this.clip = A.playClip(this.buf, { offset: 0 });
+      this.songPos = 0;
+    } else if (gap > 400 && !this.clip.stopped) {
+      // o jogo ficou pausado: retoma a música de onde parou
+      this.clip.stop();
+      this.clip = A.playClip(this.buf, { offset: Math.max(0, this.songPos - 1.2) });
+    }
+    this.t = A.now - this.clip.start;
+    this.songPos = this.t;
+    return true;
+  }
+
+  singAlong() {
+    // Stein e Luiz cantando juntos: balões de canto no ritmo, coro no refrão
+    const g = this.g;
+    const luiz = g.npcs.get('luiz');
+    const beat = 60 / this.song.bpm;
+    const n = Math.floor(this.t / (beat * 8));
+    if (n <= this.sung || this.t < 1) return;
+    this.sung = n;
+    const [c0, c1] = this.song.chorus;
+    const chorus = this.t > c0 && this.t < c1;
+    const vocal = chorus ? ['🎤 ♪♪ (refrão!) ♪♪', '🎶 ô-ô-ô! 🎶', '🎤 ♫ todo mundo! ♫'] : ['♪ lá-iá-iá ♪', '🎤 ♫ ♪', '♪ hm-hm-hmm ♪', '🎵'];
+    const pick = (arr) => arr[n % arr.length];
+    if (n % 2 === 0 && luiz) g.bubbles.say(luiz, pick(vocal), beat * 6, 'good');
+    else g.bubbles.say('stein', pick(chorus ? vocal : ['♪ ô boina ♪', '🎤 ♪ ♫', '♪ uh-uh ♪']), beat * 6, 'good');
+    if (chorus && luiz) g.cinema?.burst?.({ x: luiz.x, y: 2.2, z: luiz.z }, g.cinema.sparkTex, 6, { size: 0.3, speed: 1.4 });
   }
 
   // ---------------------------------------------------------- tiroteio
@@ -165,6 +235,12 @@ export class MiniGames2 {
         if (this.reps >= 5) return this.finish({ ok: this.hits >= 3, q: this.hits / 5 });
       }
     } else if (k === 'guitar') {
+      if (this.song && !this.songClock()) {
+        this.taps = [];
+        this.g.player.setPose('guitar', 0.3);
+        return;
+      }
+      if (this.song && !this.fallback) this.singAlong();
       const keys = ['KeyA', 'KeyS', 'KeyD', 'KeyF'];
       const H = 220;
       keys.forEach((code, lane) => {
@@ -178,7 +254,8 @@ export class MiniGames2 {
           cand.hit = perfect ? 2 : 1;
           this.score += perfect ? 2 : 1;
           this.combo++;
-          this.g.audio.sfx('blip', { pitch: 300 + lane * 120 });
+          this.best = Math.max(this.best, this.combo);
+          if (!this.song) this.g.audio.sfx('blip', { pitch: 300 + lane * 120 });
           this.noteEls[this.notes.indexOf(cand)].className = 'note ok';
         } else {
           this.combo = 0;
@@ -197,9 +274,12 @@ export class MiniGames2 {
         el.style.display = y < -20 || y > H + 40 ? 'none' : 'block';
       });
       const max = this.notes.length * 2;
-      this.q('.score').textContent = this.t < 2 ? 'Prepare-se...' : `Pontos ${this.score}/${max} • combo ${this.combo}`;
+      this.q('.score').textContent = this.t < 1.2 ? 'Prepare-se...' : `Pontos ${this.score}/${max} • combo ${this.combo}`;
       this.g.player.setPose('guitar', 0.3);
-      if (this.t >= this.dur) return this.finish({ ok: this.score / max >= 0.6, q: this.score / max });
+      if (this.t >= this.dur) {
+        this.clip?.stop();
+        return this.finish({ ok: this.score / max >= (this.song ? 0.5 : 0.6), q: this.score / max, combo: this.best });
+      }
     } else if (k === 'shootout') {
       this.updateShootout(dt, input);
     }
