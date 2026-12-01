@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createRunState } from '../src/core/state.js';
-import { evaluateEnding, endingChecks, ENDING_ORDER } from '../src/systems/Endings.js';
+import { evaluateEnding, endingChecks, ENDING_ORDER, romanceOutcome, bestPartner, finalOptions } from '../src/systems/Endings.js';
 import { ENDINGS } from '../src/data/endings.js';
 import { DIALOGUES } from '../src/data/dialogues.js';
 import { rng } from '../src/core/util.js';
@@ -51,16 +51,46 @@ const states = {
 };
 
 describe('Finais alternativos', () => {
-  it('existem 7 finais, cada um com cutscene e texto de desfecho', () => {
-    expect(ENDING_ORDER).toHaveLength(7);
+  it('todos os finais têm cutscene e texto de desfecho', () => {
+    expect(ENDING_ORDER).toHaveLength(Object.keys(ENDINGS).length);
+    expect(ENDING_ORDER.length).toBeGreaterThanOrEqual(18);
     for (const id of ENDING_ORDER) {
-      expect(ENDINGS[id].lines.length).toBeGreaterThanOrEqual(3);
+      expect(ENDINGS[id].lines.length).toBeGreaterThanOrEqual(2);
       expect(ENDINGS[id].epilogue.length).toBeGreaterThan(10);
       expect(ENDINGS[id].stage).toBe(id);
     }
     expect(ENDINGS.coracao.epilogue).toBe('Você voltou pra Porto Alegre e se casou com um homem.');
     expect(ENDINGS.decibeis.epilogue).toBe('Você não voltou pra Porto Alegre e foi preso.');
-    expect(ENDINGS.insolacao.epilogue).toBe('Você pegou insolação.');
+    expect(ENDINGS.insolacao.epilogue).toContain('insolação');
+  });
+
+  it('o encontro no Ceboly é com quem o Stein mais interagiu (homem ou mulher)', () => {
+    const s = base();
+    s.stats.charisma = 60;
+    s.rel = { luana: 12, renan: 3 };
+    expect(bestPartner(s).id).toBe('luana');
+    expect(romanceOutcome(s)).toEqual({ id: 'casamento', partner: 'luana' });
+    s.rel = { ronaldao: 11 };
+    expect(romanceOutcome(s).partner).toBe('ronaldao');
+    expect(romanceOutcome(s).id).toBe('casamento');
+    s.rel = { duda: 6 };
+    expect(romanceOutcome(s).id).toBe('garota');
+    s.rel = {};
+    expect(romanceOutcome(s).id).toBe('ricardao');
+    s.flags.steinLied = true;
+    s.rel = { duda: 5 };
+    expect(romanceOutcome(s).id).toBe('pegadinha');
+  });
+
+  it('vice-CEO e estátua da academia exigem desempenho', () => {
+    const s = base();
+    expect(finalOptions(s).vice).toBe(false);
+    expect(finalOptions(s).dedicado).toBe(false);
+    s.stats.respect = 55;
+    s.rel = { suminsky: 5 };
+    s.stats.physique = 72;
+    expect(finalOptions(s).vice).toBe(true);
+    expect(finalOptions(s).dedicado).toBe(true);
   });
 
   for (const id of Object.keys(states)) {

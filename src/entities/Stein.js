@@ -5,7 +5,7 @@ import { makeCanvas, toTexture } from '../world/textures.js';
 import { MASK } from '../world/Colliders.js';
 import { damp, dampAngle, rng, clamp } from '../core/util.js';
 
-// Stein: 1,50 m, cabelo castanho ondulado e bagunçado, rosto redondo com bochechas e nariz
+// Stein: 1,50 m, cabelo alemão castanho-claro LISO com franja reta, rosto redondo com bochechas e nariz
 // queimados de sol, olhos verde-acinzentados, piercing prata no nariz, bigode e cavanhaque ralos,
 // corrente prata, tatuagem no pescoço e o inseparável conjunto preto.
 
@@ -129,43 +129,45 @@ function neckTexture() {
 }
 
 function hairGeometry(hr) {
+  // cabelo alemão LISO: calota lisa, franja reta penteada pra frente e laterais retas (nada de cachos)
   const parts = [];
-  const r = rng(42);
-  const cap = new THREE.SphereGeometry(hr * 1.07, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.47);
-  cap.scale(0.97, 1.04, 1.06);
-  cap.rotateX(-0.38);
-  parts.push(cap);
-  const curl = (theta, phi, rad, lift = 1) => {
-    const g = new THREE.IcosahedronGeometry(rad, 2);
-    g.scale(1.25, 0.8, 1.1);
-    const R = hr * 1.04 * lift;
-    g.translate(-Math.cos(phi) * Math.sin(theta) * R * 0.97, Math.cos(theta) * R * 1.06, Math.sin(phi) * Math.sin(theta) * R);
+  const front = Math.PI / 2;
+  const seg = (t0, t1, p0, p1, k, rx = 0) => {
+    const g = new THREE.SphereGeometry(hr * k, 28, 14, p0, p1 - p0, t0 * Math.PI, (t1 - t0) * Math.PI);
+    g.scale(0.97, 1.05, 1.05);
+    if (rx) g.rotateX(rx);
     parts.push(g);
   };
-  // volume ondulado e bagunçado no topo
-  for (let i = 0; i < 46; i++) {
-    const theta = r() * 0.4 * Math.PI;
-    const phi = r() * Math.PI * 2;
-    const front = Math.cos(phi - Math.PI / 2);
-    if (theta > 0.24 * Math.PI && front > 0.45) continue;
-    curl(theta, phi, hr * (0.2 + r() * 0.1), 1.0 + r() * 0.1);
+  seg(0, 0.5, 0, Math.PI * 2, 1.09, -0.4);
+  // laterais e nuca retas, cobrindo o topo das orelhas
+  seg(0.33, 0.6, front + 1.02, front + Math.PI * 2 - 1.02, 1.075);
+  seg(0.3, 0.45, front + 0.75, front + 1.05, 1.07);
+  seg(0.3, 0.45, front - 1.05, front - 0.75, 1.07);
+  const at = (theta, phi, R) => new THREE.Vector3(-Math.cos(phi) * Math.sin(theta) * R * 0.97, Math.cos(theta) * R * 1.05, Math.sin(phi) * Math.sin(theta) * R);
+  // franja: mechas retas e finas, levemente puxadas pro lado direito (penteado alemão)
+  for (let i = 0; i < 15; i++) {
+    const ph = front - 0.98 + i * 0.14;
+    const len = hr * (0.24 + Math.sin(i * 1.7) * 0.02 + (i > 9 ? 0.03 : 0));
+    const g = new THREE.CapsuleGeometry(hr * 0.09, len, 2, 6);
+    g.scale(1.7, 1, 0.42);
+    g.translate(0, -len / 2, 0);
+    g.rotateX(0.85);
+    g.rotateZ(-0.3);
+    const p = at(0.2 * Math.PI, ph, hr * 1.07);
+    g.translate(p.x, p.y, p.z);
+    parts.push(g);
   }
-  // franja caindo na testa
-  for (const [dp, th] of [
-    [-0.32, 0.29],
-    [-0.12, 0.31],
-    [0.1, 0.3],
-    [0.3, 0.28],
-    [0.0, 0.27],
-  ]) {
-    curl(th * Math.PI, Math.PI / 2 + dp, hr * 0.2, 1.0);
+  // costeletas retas
+  for (const sx of [1, -1]) {
+    const g = new THREE.BoxGeometry(hr * 0.12, hr * 0.42, hr * 0.32);
+    g.translate(sx * hr * 0.9, hr * 0.02, hr * 0.12);
+    parts.push(g);
   }
-  // laterais mais curtas
-  for (let i = 0; i < 10; i++) {
-    const phi = Math.PI / 2 + (i < 5 ? 1 : -1) * (1.25 + r() * 0.9);
-    curl((0.36 + r() * 0.08) * Math.PI, phi, hr * 0.16, 0.97);
-  }
-  const merged = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)), false);
+  const merged = mergeGeometries(parts.map((p) => {
+    const q = p.index ? p.toNonIndexed() : p;
+    for (const k of Object.keys(q.attributes)) if (!['position', 'normal', 'uv'].includes(k)) q.deleteAttribute(k);
+    return q;
+  }), false);
   parts.forEach((p) => p.dispose());
   merged.computeVertexNormals();
   return merged;
@@ -186,7 +188,7 @@ export function buildStein() {
   const shoe = new THREE.MeshStandardMaterial({ color: '#25272c', roughness: 0.6 });
   const sole = new THREE.MeshStandardMaterial({ color: '#61656d', roughness: 0.8 });
   const silver = new THREE.MeshStandardMaterial({ color: '#dfe3e8', metalness: 1, roughness: 0.2 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: '#6a4127', roughness: 0.95 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#7a5634', roughness: 0.72, metalness: 0.05 });
   const add = (parent, g, m, shadow = true) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = shadow;
@@ -284,7 +286,7 @@ export function buildStein() {
   mouth.scale.set(1.25, 0.15, 0.4);
   mouth.position.copy(onFace(0.665 * Math.PI, Math.PI / 2, 1.0));
   j.mouth = mouth;
-  // cabelo castanho ondulado
+  // cabelo castanho-claro liso
   add(headGroup, hairGeometry(hr), hairMat);
 
   // braços: manga curta preta + braço
@@ -325,8 +327,11 @@ export function buildStein() {
 }
 
 export class Stein {
-  constructor(scene) {
-    this.rig = buildStein();
+  constructor(scene, rig = null, opts = {}) {
+    this.rig = rig || buildStein();
+    this.isStein = !rig;
+    this.height = opts.height || 1.5;
+    this.name = opts.name || 'stein';
     this.group = this.rig.root;
     scene.add(this.group);
     this.pos = new THREE.Vector3(0, 0, 0);
@@ -362,6 +367,7 @@ export class Stein {
 
   /** Vermelhidão da pele acompanha a exposição solar. */
   setSunburn(e) {
+    if (!this.rig.skinMats) return;
     const k = clamp(e / 100, 0, 1);
     if (Math.abs(k - this.burn) < 0.01) return;
     this.burn = k;
@@ -384,7 +390,7 @@ export class Stein {
     const dz = fz * ax.y + rz * ax.x;
     const mag = Math.hypot(dx, dz);
     const running = input.running() && opts.canRun;
-    const base = running ? 6.0 : 3.1;
+    const base = (running ? 6.0 : 3.1) * (opts.boost || 1);
     const target = mag > 0.1 ? base * opts.speedMul * (1 - this.sink * 0.55) : 0;
     this.speed = damp(this.speed, target, mag > 0.1 ? 9 : 12, dt);
     if (mag > 0.1) {
@@ -418,23 +424,49 @@ export class Stein {
       if (this.overrideT <= 0) this.override = null;
     }
     let pose = 'idle';
-    const locked = ['cheer', 'faint', 'sit', 'sad', 'drive', 'lie'];
+    const locked = ['cheer', 'faint', 'sit', 'sad', 'drive', 'lie', 'knock', 'swim', 'punch', 'punchL', 'kick', 'hit', 'scared', 'kneel', 'lift', 'pushup', 'carry', 'guitar', 'aim'];
     if (this.override && (this.speed < 0.3 || locked.includes(this.override))) pose = this.override;
     else if (this.speed > 4.2) pose = 'run';
     else if (this.speed > 0.25) pose = 'walk';
     else if (ctx.dance && this.idleTime > 1.2) pose = 'dance';
+    if (ctx.swimming && !this.override) pose = 'swim';
+    if (ctx.carrying && (pose === 'idle' || pose === 'walk')) pose = pose === 'idle' ? 'carry' : 'walk';
+    if (ctx.guard && pose === 'idle') pose = 'guard';
     this.pose = pose;
     const phaseBefore = this.rig.phase;
-    animateRig(this.rig, dt, { pose, speed: this.speed, beat: ctx.beat, mouth: ctx.talking ? 1 : pose === 'cheer' ? 0.9 : 0, seat: ctx.seat });
+    animateRig(this.rig, dt, { pose, speed: this.speed, beat: ctx.beat, mouth: ctx.talking ? 1 : pose === 'cheer' || pose === 'scared' ? 0.9 : 0, seat: ctx.seat, punchT: this.punchT });
+    if (this.punchT !== undefined) this.punchT = Math.min(1, this.punchT + dt * 3.2);
     if (ctx.onStep && (pose === 'walk' || pose === 'run')) {
       if (Math.floor(this.rig.phase / Math.PI) !== Math.floor(phaseBefore / Math.PI)) ctx.onStep();
     }
     // piscar
-    this.blinkT -= dt;
-    const blink = this.blinkT < 0.12 && this.blinkT > 0 ? 0.1 : 1;
-    if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
-    for (const e of this.rig.eyes) e.scale.y = blink;
+    if (this.isStein) {
+      this.blinkT -= dt;
+      const blink = this.blinkT < 0.12 && this.blinkT > 0 ? 0.1 : 1;
+      if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 3;
+      for (const e of this.rig.eyes) e.scale.y = blink;
+    }
     this.sync();
+  }
+
+  /** Soco (alterna mão direita/esquerda). */
+  punch() {
+    this.punchSide = !this.punchSide;
+    this.punchT = 0;
+    this.setPose(this.punchSide ? 'punch' : 'punchL', 0.32);
+  }
+
+  /** Evolução física da academia: 0 (magrinho) → 1 (monstro). */
+  setPhysique(k) {
+    k = clamp(k, 0, 1);
+    if (Math.abs((this.physK ?? -1) - k) < 0.01) return;
+    this.physK = k;
+    const j = this.rig;
+    const t = j.torso.children[0];
+    if (t) t.scale.set(1 + k * 0.28, 1, 1 + k * 0.2);
+    for (const sh of [j.lSh, j.rSh, j.lEl, j.rEl]) for (const c of sh.children) if (c.isMesh) c.scale.set(1 + k * 0.45, 1, 1 + k * 0.45);
+    j.lSh.position.x = j.dims.shoulderW * (1 + k * 0.18);
+    j.rSh.position.x = -j.dims.shoulderW * (1 + k * 0.18);
   }
 
   sync() {
@@ -444,6 +476,6 @@ export class Stein {
 
   /** Ponto acima da cabeça (para balões de fala). */
   headPoint(out = new THREE.Vector3()) {
-    return out.set(this.pos.x, 1.62 - this.sink, this.pos.z);
+    return out.set(this.pos.x, this.height + 0.12 - this.sink, this.pos.z);
   }
 }

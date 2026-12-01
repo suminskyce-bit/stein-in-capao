@@ -5,6 +5,7 @@ import { buildStein } from '../entities/Stein.js';
 import { animateRig } from '../entities/rig.js';
 import { STALLS, PARK, LANDMARKS } from '../world/layout.js';
 import { signTexture } from '../world/textures.js';
+import { endingStage } from '../data/endingStages.js';
 
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const V = (a) => new THREE.Vector3(...a);
@@ -207,6 +208,10 @@ export class Cinematics {
     if (this.booklet) {
       this.booklet.parent?.remove(this.booklet);
       this.booklet = null;
+    }
+    if (this.extra) {
+      this.game.scene.remove(this.extra);
+      this.extra = null;
     }
   }
 
@@ -481,11 +486,21 @@ export class Cinematics {
         camFn = (i) => ({ from: [gx + 0.5 + Math.sin(i) * 3, 5 - i * 0.6, gz + Math.cos(i) * 3], to: [gx + Math.sin(i + 0.5) * 2.8, 4.2 - i * 0.6, gz + Math.cos(i + 0.5) * 2.8], look: [gx, 0.3, gz] });
         break;
       }
-      default:
+      default: {
+        const st = endingStage(this, g, id);
+        if (st) {
+          setup.push({ dur: 0.1, do: st.setup });
+          camFn = st.camFn;
+        } else {
+          setup.push({ dur: 0.1, do: () => keep() });
+          camFn = (i) => ({ from: () => P.pos.clone().add(V([3 - i * 0.3, 2, 3])), look: () => P.pos.clone().setY(1.2) });
+        }
         break;
+      }
     }
 
     const body = withCam(e.lines.map(say), camFn);
+    if (e.newspaper && !['decibeis'].includes(id)) body.push({ dur: 3.4, say: null, cam: camFn(e.lines.length), newspaper: e.newspaper });
     if (id === 'crianca') {
       body[5].do = () => {
         if (this.booklet) this.booklet.visible = true;

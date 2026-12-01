@@ -142,7 +142,7 @@ export class Traffic {
       this.place(c, dt);
     }
     const p = this.police;
-    if (p.active) {
+    if (p.active && p.state !== 'chase') {
       const blink = Math.floor(this.t * 6) % 2;
       p.lights.red.emissiveIntensity = blink ? 3 : 0.2;
       p.lights.blue.emissiveIntensity = blink ? 0.2 : 3;

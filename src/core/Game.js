@@ -28,7 +28,27 @@ import { MobileControls } from '../ui/Mobile.js';
 import { SPEAKERS } from '../data/characters.js';
 import { ENDINGS } from '../data/endings.js';
 import { LINES, STEIN_POSES } from '../data/lines.js';
-import { buildHints } from '../data/dialogues.js';
+import { buildHints, DIALOGUES } from '../data/dialogues.js';
+import { DIALOGUES2 } from '../data/dialogues2.js';
+import { stepClock, resetDay, sunStrength, fmtHour, isParty, DAY_END } from '../systems/Clock.js';
+import { Places } from '../world/Places.js';
+import { Story } from '../systems/Story.js';
+import { Combat } from '../systems/Combat.js';
+import { Companions } from '../systems/Companions.js';
+import { Phone } from '../ui/Phone.js';
+import { MiniGames2 } from '../ui/Minigames2.js';
+import { DAY_SCRIPTS, dayIntro } from '../data/days.js';
+import { questAction, renanNightmare, ratsQuest } from '../data/quests.js';
+import { FINAL_DAY } from '../data/phases.js';
+import { finalOptions, romanceOutcome } from '../systems/Endings.js';
+import { PLACES, inAlley } from '../world/layout.js';
+import { ModelLib } from '../entities/ModelLib.js';
+
+Object.assign(DIALOGUES, DIALOGUES2);
+
+// sala → estabelecimento (porta na rua)
+const ROOM_PLACE = { lobby: 'concolores', devs: 'concolores', ceo: 'concolores', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', escape: 'medo', boate: 'boate', delegacia: 'delegacia' };
+const PLACE_ROOM = { concolores: 'lobby', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', boate: 'boate', delegacia: 'delegacia' };
 
 const DELIVERY_ORDER = ['zuleica', 'lauro', 'tati'];
 const DELIVERY_LINES = {
@@ -52,6 +72,111 @@ export class Game {
     this.cooldowns = {};
     this.picker = new LinePicker(4);
     this.currentMarkers = [];
+    this.ctrl = 'stein';
+    this.place = null;
+    this.slowmo = 0;
+    this.wdt = 0;
+    this.shake = 0;
+    this.dayMainDone = false;
+    this.storyInteract = new Map();
+  }
+
+  // ------------------------------------------------------------ atalhos
+  get clock() {
+    return this.state.clock;
+  }
+  get erik() {
+    return this.comp.erik;
+  }
+  get whisky() {
+    return this.comp.whisky;
+  }
+  get monster() {
+    return this.comp.monster;
+  }
+  get whiskyWith() {
+    return this.comp.whiskyWith;
+  }
+  ctrlEnt() {
+    return this.ctrl === 'erik' ? this.comp.erik : this.ctrl === 'whisky' ? this.comp.whisky : this.player;
+  }
+  ctrlPos() {
+    if (this.ctrl === 'stein' && this.player.inCar) return this.car.pos;
+    return this.ctrlEnt().pos;
+  }
+  ctrlHead() {
+    const e = this.ctrlEnt();
+    if (e.headPoint) return e.headPoint();
+    return e.pos.clone().setY(0.9);
+  }
+  addRel(id, v) {
+    if (!id || !v) return;
+    const r = this.state.rel;
+    r[id] = (r[id] || 0) + v;
+  }
+  setCtrl(id) {
+    if (id === this.ctrl) return;
+    const prev = this.ctrlEnt();
+    this.ctrl = id;
+    const e = this.ctrlEnt();
+    if (prev && prev.speed !== undefined) prev.speed = 0;
+    if (id === 'whisky') {
+      e.mode = 'control';
+      if (this.player.inCar) this.exitCar(true);
+      if (e.pos.distanceTo(this.player.pos) > 3) e.place(this.player.pos.x + 0.8, this.player.pos.z, this.player.heading);
+    }
+    if (id === 'erik' && this.player.inCar) this.exitCar(true);
+    const names = { stein: '😎 Stein', erik: '🧢 Erik', whisky: '🐶 Whisky' };
+    this.hud?.alert(`Jogando com: ${names[id]}`, id === 'erik' ? 'O Erik encara o que o Stein tem medo e tem lábia própria.' : id === 'whisky' ? 'Fareja, late, caça rato e apronta. [C] volta.' : '', 'info', 2.5);
+    this.audio.sfx('click');
+  }
+  cycleCtrl() {
+    const list = this.comp.available();
+    if (list.length < 2) {
+      this.hud.alert('Só o Stein por enquanto', 'O Erik chega no Dia 3. O Whisky... depende do CEO.', 'info', 2.5);
+      return;
+    }
+    if (this.place && this.ctrl === 'stein') {
+      this.hud.alert('Aqui dentro não dá pra trocar', 'Saia do lugar primeiro.', 'info', 2);
+      return;
+    }
+    const i = list.indexOf(this.ctrl);
+    this.setCtrl(list[(i + 1) % list.length]);
+  }
+  fadeFlash(color = '#ffffff', a = 0.5) {
+    this.fadeEl.className = 'fade';
+    this.fadeEl.style.transition = 'none';
+    this.fadeEl.style.background = color;
+    this.fadeEl.style.opacity = a;
+    requestAnimationFrame(() => {
+      this.fadeEl.style.transition = 'opacity 0.35s';
+      this.fadeEl.style.opacity = 0;
+      setTimeout(() => (this.fadeEl.style.background = ''), 400);
+    });
+  }
+  setClock(h) {
+    this.state.clock.hour = h;
+    this.world.setHour(h, { finale: !!this.state.flags.voltaFinal, force: true });
+    this.car.setHeadlights(h >= 18.6);
+  }
+  skipTo(h) {
+    if (this.clock.hour >= h) return;
+    this.phone.close();
+    this.story.run(async (g, S) => {
+      await S.fade(true, 0.5);
+      g.setClock(h);
+      g.npcs.relocate(['renan', 'luana', 'duda', 'manu'], g.state.phase);
+      await S.fade(false, 0.5);
+      g.hud.alert(`🕙 ${fmtHour(h)}`, h >= 21.9 ? 'A festa na Laje do Capão começou! (pista oeste, perto da Delegacia)' : '', 'info', 4);
+    });
+  }
+  requestSleep() {
+    this.phone.close();
+    if (!this.dayMainDone && this.clock.hour < DAY_END - 0.1) {
+      this.hud.alert('Ainda tem missão do dia!', 'Termine a missão principal antes de dormir (ou espere as 2h).', 'danger', 3);
+      return;
+    }
+    this.endDay('sono');
   }
 
   // =================================================================== boot
@@ -78,12 +203,17 @@ export class Game {
 
     this.world = new World(this.scene, renderer);
     step(60);
+    this.places = new Places(this);
     this.car = new HB20(this.scene);
     this.player = new Stein(this.scene);
     this.player.inCar = false;
     this.state = createRunState();
     this.npcs = new NPCManager(this);
     this.traffic = new Traffic(this);
+    this.comp = new Companions(this);
+    this.comp.placeJhonny();
+    this.models = new ModelLib(this);
+    this.models.init();
     step(80);
 
     this.phases = new PhaseManager(this.bus, () => this);
@@ -98,6 +228,14 @@ export class Game {
     this.cinema = new Cinematics(this, this.uiRoot);
     this.menus = new Menus(this.uiRoot, this);
     this.mobile = new MobileControls(this.uiRoot, this.input, this);
+    this.story = new Story(this);
+    this.combat = new Combat(this);
+    this.phone = new Phone(this.uiRoot, this);
+    this.mini2 = new MiniGames2(this.uiRoot, this);
+    this.slowEl = document.createElement('div');
+    this.slowEl.className = 'slowmo hidden';
+    this.slowEl.innerHTML = '<div class="sm-t">⚡ ACELERA A VELOCIDADE E DEIXA NO 2x!</div>';
+    this.uiRoot.appendChild(this.slowEl);
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'fade';
     this.uiRoot.appendChild(this.fadeEl);
@@ -112,6 +250,7 @@ export class Game {
     this.bindBus();
     this.world.setTime(1);
     this.npcs.configure(1);
+    this.syncLuiz();
     this.car.place(STALLS.chegada.x - 0.6, STALLS.chegada.z, PARK.angle);
     this.player.place(-3, 26, Math.PI / 2);
     window.addEventListener('resize', () => this.resize());
@@ -243,6 +382,7 @@ export class Game {
         return true;
       case 'startDeliveries':
         f.deliveryActive = true;
+        this.deliveryEvt = false;
         this.deliveryTimer = 80;
         this.hud.alert(`🍦 Picolé em mãos! Leve para ${SPEAKERS[this.deliveryTarget()].name}`, 'Siga a estrela no mapa — ele derrete em 80 segundos!', 'info', 5);
         return true;
@@ -287,8 +427,20 @@ export class Game {
         this.startMinigame(a.split(':')[1]);
         return true;
       default:
-        return true;
+        return questAction(this, a, immediate);
     }
+  }
+
+  /** Minigames novos (HTML). Retorna uma Promise com o resultado. */
+  minigame(kind, opts) {
+    const prev = this.mode;
+    this.mode = 'minigame';
+    this.minigameKind = kind;
+    this.input.releaseLock();
+    return this.mini2.start(kind, opts).then((r) => {
+      if (this.mode === 'minigame') this.mode = prev === 'minigame' ? 'play' : prev === 'dialog' ? 'play' : prev;
+      return r;
+    });
   }
 
   startMinigame(kind) {
@@ -316,9 +468,23 @@ export class Game {
 
   // ============================================================= fluxo geral
   toMenu() {
+    this.story.reset();
+    this.combat.reset();
+    this.storyInteract.clear();
+    this.phone.close();
+    this.mini2.el.classList.add('hidden');
+    this.mini2.active = null;
     this.cinema.stopTimers();
     this.cinema.clearFx();
     if (this.cinema.active) this.cinema.finish();
+    this.exitPlaceNow();
+    this.ctrl = 'stein';
+    this.slowmo = 0;
+    this.nightmare(false);
+    this.comp.erik.group.visible = false;
+    this.comp.whisky.setVisible(false);
+    this.comp.monster.setVisible(false);
+    this.car.setSkin('hb20');
     this.mode = 'menu';
     this.hud.show(false);
     this.mobile.show(false);
@@ -383,37 +549,66 @@ export class Game {
     s.sound.armed = [true, true, true];
     s.sound.on = false;
     s.sun.exposure = Math.min(s.sun.exposure, 20);
+    s.hp = 100;
+    s.wanted = 0;
     const f = s.flags;
     f.deliveryActive = false;
     f.umbrellaFlying = false;
     f.umbrellaCaught = false;
+    f.voltaFinal = false;
     if (f.cuiaQuest && !f.cuiaReturned) f.cuiaFound = false;
+    this.resetQuestFlags();
+    this.story.reset();
+    this.combat.reset();
+    this.storyInteract.clear();
+    this.phone.close();
+    this.exitPlaceNow();
+    this.ctrl = 'stein';
+    this.slowmo = 0;
+    this.dayMainDone = false;
+    this.dayEnding = false;
+    this.nightmare(false);
+    resetDay(s.clock, n);
     this.cinema.stopTimers();
     this.cinema.clearFx();
     this.removeCuia();
     this.removeUmbrella();
     this.traffic.resetPolice();
     this.audio.setSiren(false);
-    this.world.setTime(n);
+    this.world.setHour(8, { force: true });
     this.npcs.configure(n);
-    this.car.setHeadlights(n === 5);
+    this.syncLuiz();
+    this.car.setHeadlights(false);
+    this.car.setSkin(f.kombiUntil >= n ? 'kombi' : 'hb20');
     this.car.trunkTarget = 0;
     this.player.group.visible = true;
     this.player.clearPose();
     this.player.inCar = false;
     this.player.resting = false;
     this.player.seat = undefined;
+    this.player.scripted = false;
     this.player.setSunburn(s.sun.exposure);
+    this.player.setPhysique((s.stats.physique || 0) / 100);
     if (n === 1) {
       this.car.place(-11, 62, Math.PI);
       const d = this.car.doorPoint(0.55);
       this.player.place(d.x, d.z, -Math.PI / 2);
     } else {
+      // acordou dentro do HB20, na vaga do Juca
       this.car.place(STALLS.chegada.x - 0.6, STALLS.chegada.z, PARK.angle);
-      const starts = { 2: [-3, 31, Math.PI], 3: [6, -36, Math.PI / 2], 4: [2, 6, Math.PI / 2], 5: [-12.6, 33, Math.PI] };
-      const [x, z, h] = starts[n];
-      this.player.place(x, z, h);
+      const d = this.car.doorPoint(0.55);
+      this.player.place(d.x, d.z, this.car.heading - Math.PI / 2);
     }
+    const E = this.comp.erik;
+    E.scripted = false;
+    if (f.erikJoined) E.place(this.player.pos.x + 1.2, this.player.pos.z - 1.4, this.player.heading);
+    const W = this.comp.whisky;
+    W.scripted = false;
+    W.forcePose = null;
+    W.mode = 'follow';
+    if (this.comp.whiskyWith) W.place(this.player.pos.x - 0.8, this.player.pos.z + 0.6, this.player.heading);
+    this.comp.monster.setVisible(false);
+    this.comp.cadela.setVisible(false);
     const away = Math.hypot(this.player.pos.x - this.car.pos.x, this.player.pos.z - this.car.pos.z) < 4;
     this.camYaw = away ? Math.atan2(this.player.pos.x - this.car.pos.x, this.player.pos.z - this.car.pos.z) : this.player.heading + Math.PI;
     if (n === 4 && f.cuiaQuest && !f.cuiaReturned) this.spawnCuia();
@@ -425,64 +620,185 @@ export class Game {
     this.audio.setMode('off');
     this.audio.sfx('phase');
     this.snapCamera();
-    this.menus.showPhaseIntro(this.phases.def, () => {
+    const go = () => {
       this.mode = 'play';
       this.hud.show(true);
       this.mobile.show(true);
       this.input.allowLock = true;
       this.phaseHint(n);
+      this.phone.deliver('day');
+      this.story.run(DAY_SCRIPTS[n]);
+      this.story.run((g, S) => this.backgroundScripts(g, S));
+    };
+    this.menus.showPhaseIntro(this.phases.def, () => {
+      if (n === 1) return go();
+      this.mode = 'cutscene';
+      this.cinema.play(dayIntro(this, n), {
+        skippable: true,
+        onDone: () => {
+          this.player.clearPose();
+          this.player.seat = undefined;
+          go();
+        },
+      });
     });
+  }
+
+  /** Missões interrompidas (prisão, novo dia) podem ser pegas de novo com quem deu. */
+  resetQuestFlags() {
+    const f = this.state.flags;
+    if (f.brownieQuest === 'active') f.brownieQuest = null;
+    if (f.cesarQuest === 'active') f.cesarQuest = null;
+    if (f.boinaQuest && !f.boinaFound) f.boinaQuest = false;
+  }
+
+  /** Roteiros que rodam em todos os dias (ratos do Whisky, avisos de festa...). */
+  async backgroundScripts(g, S) {
+    const f = g.state.flags;
+    if (g.state.phase >= 3 && g.state.phase <= 5 && f.whiskyAdopted && !f.ratsDone && f.ratsTry !== g.state.phase) {
+      await S.until(() => g.clock.hour > 11 && g.mode === 'play' && !g.place);
+      await ratsQuest(g, S);
+    }
+  }
+
+  syncLuiz() {
+    const L = this.npcs.get('luiz');
+    if (L?.rig.boina) L.rig.boina.visible = !!this.state.flags.luizPaid;
+  }
+
+  /** Pesadelo do Renan: céu vermelho e névoa. */
+  nightmare(on) {
+    this.inNightmare = on;
+    const sky = this.world.sky;
+    if (on) {
+      this.world.setHour(23.5, { force: true });
+      this.scene.fog.color.set('#5a0b10');
+      this.scene.fog.near = 20;
+      this.scene.fog.far = 90;
+      sky.skyMat.uniforms.uTop.value.set('#2a0003');
+      sky.skyMat.uniforms.uHorizon.value.set('#8a1010');
+      sky.sun.color.set('#ff3a2a');
+      sky.sun.intensity = 1.6;
+    } else if (this.scene.fog) {
+      this.scene.fog.near = 140;
+      this.scene.fog.far = 620;
+      if (this.state) this.world.setHour(this.state.clock?.hour || 10, { force: true, finale: !!this.state.flags?.voltaFinal });
+    }
   }
 
   phaseHint(n) {
     const hints = {
-      1: ['Bem-vindo a Capão!', 'WASD para andar, mouse para a câmera. O Juca está acenando perto da vaga.'],
-      2: ['Hora do som! 🔊', 'Pare o HB20 nas áreas ♪ do mapa, som entre 4 e 7, e espere a galera chegar. Cuidado com a Brigada!'],
-      3: ['Sol a pino! ☀️', 'A exposição sobe rápido. Sombra, água, coco, protetor e o mar são seus amigos.'],
-      4: ['Hora da conquista 💬', 'Boas escolhas de diálogo e desafios definem seu destino. Fique de olho no Diário [J].'],
-      5: ['A Volta Final 🌅', 'Passe pelos 4 portais de torcida com o som na medida e estacione na Vaga de Honra.'],
+      1: ['Bem-vindo a Capão! (Dia 1 de 6)', 'WASD anda, mouse gira a câmera. O dia vai das 8h às 2h. [P] abre o celular.'],
+      2: ['O CEO quer te conhecer 💼', 'Vá até o prédio da Concolores. Dá pra descer de carro na areia pelas rampas!'],
+      3: ['Sol a pino e o Erik chegando! ☀️', 'A insolação é séria: 3 desmaios e o Stein morre. Sombra, água, coco e protetor.'],
+      4: ['Capão precisa de ti 💬', 'Procure quem tem ! na cabeça. Missões secundárias mudam o teu final.'],
+      5: ['A camisa do Aimoré 👕', 'O Suminsky tem um serviço "discreto". Prepare os punhos: [F] soco, [Espaço] esquiva.'],
+      6: ['O último dia 🌅', 'As escolhas voltam pra cobrar. Depois, a Volta Final e o destino.'],
     };
-    const [a, b] = hints[n];
-    this.hud.alert(a, b, 'info', 6);
+    const [a, b] = hints[n] || hints[1];
+    this.hud.alert(a, b, 'info', 7);
   }
 
   onPhaseObjectivesDone(phase) {
-    if (phase === 5) return;
+    if (phase === FINAL_DAY) return;
     const def = this.phases.def;
     setTimeout(() => {
-      if (this.mode !== 'play' && this.mode !== 'dialog') return;
-      const finish = () => {
-        this.mode = 'phaseEnd';
-        this.state.flags['phase' + phase + 'Done'] = true;
-        this.bus.emit('phase:complete', { phase });
-        this.hud.show(false);
-        this.mobile.show(false);
-        this.input.releaseLock();
-        this.audio.sfx('phase');
-        const lines = { 1: 'A orla já sabe: tem um alemão novo na área.', 2: 'O som da Beira-Mar agora tem dono.', 3: 'O sol tentou, mas o Stein resistiu.', 4: 'Corações, cuias e guarda-sóis: a tarde foi intensa.' }[phase];
-        this.menus.showPhaseComplete(def, lines, () => {
-          this.menus.hide();
-          this.startPhase(phase + 1);
-        });
+      if (this.state.phase !== phase) return;
+      this.dayMainDone = true;
+      this.state.flags['phase' + phase + 'Done'] = true;
+      this.bus.emit('phase:complete', { phase });
+      const after = () => {
+        this.hud.alert('✅ MISSÃO DO DIA COMPLETA!', `Curta Capão até as 02h (festa na Laje às 22h) ou encerre o dia: [E] no HB20 ou 😴 no celular [P].`, 'info', 8);
+        this.audio.sfx('achievement');
       };
-      if (this.dialogue.active) this.dialogue.end();
-      if (this.player.inCar) this.exitCar(true);
-      this.traffic.resetPolice();
-      this.audio.setSiren(false);
-      if (def.outro) {
-        this.mode = 'cutscene';
-        this.hud.show(false);
-        const steps = def.outro.map((l) => ({
-          dur: Math.max(3, l[1].length * 0.055),
-          say: l,
-          cam: { from: (g) => g.player.pos.clone().add(new THREE.Vector3(Math.sin(g.player.heading) * 3.2 + 1, 1.8, Math.cos(g.player.heading) * 3.2 + 1)), look: (g) => g.player.pos.clone().setY(1.2) },
-        }));
-        this.player.inCar = false;
-        this.player.group.visible = true;
-        this.player.setPose('cheer', 2);
-        this.cinema.play(steps, { onDone: finish });
-      } else finish();
+      if (def.outro && (this.mode === 'play' || this.mode === 'dialog') && !this.place) {
+        if (this.dialogue.active) this.dialogue.end();
+        this.story.run(async (g, S) => {
+          await S.until(() => g.mode === 'play' && !g.combat.fight);
+          await S.scene(def.outro);
+          after();
+        });
+      } else after();
     }, 1200);
+  }
+
+  /** Fim do dia: (pesadelo do Renan) → Dia da Conquista → celular → próximo dia. */
+  endDay(reason) {
+    if (this.dayEnding || this.mode === 'ending') return;
+    this.dayEnding = true;
+    const s = this.state;
+    const n = s.phase;
+    this.combat.cancelFight();
+    this.story.reset();
+    this.storyInteract.clear();
+    this.story.run(async (g, S) => {
+      if (g.dialogue.active) g.dialogue.end();
+      g.mode = 'cutscene';
+      g.hud.show(false);
+      g.mobile.show(false);
+      g.input.releaseLock();
+      await S.fade(true, 0.8);
+      if (g.player.inCar) g.exitCar(true);
+      g.exitPlaceNow();
+      g.setCtrl('stein');
+      if (!g.dayMainDone) s.flags['missed' + n] = true;
+      g.mode = 'play';
+      if (s.flags.renanDealPending) {
+        g.hud.show(true);
+        await renanNightmare(g, S);
+        await S.fade(true, 0.6);
+      }
+      if (n === FINAL_DAY) {
+        // o último dia acabou sem encarar o destino: o destino vem até ele
+        await S.fade(false, 0.4);
+        g.dayEnding = false;
+        g.finalTrigger(true);
+        return;
+      }
+      g.mode = 'conquest';
+      await S.fade(false, 0.4);
+      g.showConquest(n, reason);
+    });
+  }
+
+  /** Dia da Conquista: resumo do dia + decisão que empurra pra um dos finais. */
+  showConquest(n, reason) {
+    const s = this.state;
+    const st = s.stats;
+    const missed = s.flags['missed' + n];
+    const decisions = {
+      1: { q: 'O que o Stein quer desse verão?', opts: [['⭐ Fama: ser o nome mais falado de Capão', 'fama', { popularity: 5 }], ['💪 Físico: voltar pra Porto Alegre trincado', 'fisico', { respect: 2 }, 'physique', 6], ['❤️ Coração: achar alguém especial', 'amor', { charisma: 5 }]] },
+      2: { q: s.flags.whiskyAdopted ? 'O Whisky dormiu no teu pé no HB20. E agora?' : 'O cachê do Suminsky tá no bolso. O que fazer com ele?', opts: [['🏢 Mandar mensagem pro Suminsky agradecendo', 'fama', { respect: 3 }, 'rel:suminsky', 2], ['🏋️ Investir no corpo: pacote de academia', 'fisico', {}, 'physique', 6], ['🍝 Guardar pra um jantar especial no Ceboly', 'amor', { charisma: 3 }]] },
+      3: { q: s.flags.escapeWon ? 'O Erik não para de falar da Casa do Medo. Tu...' : 'Dia quente. O corpo tá pedindo arrego. Tu...', opts: [['📸 Posta tudo nas redes', 'fama', { popularity: 6 }], ['🏃 Corre na orla de madrugada', 'fisico', {}, 'physique', 7], ['💌 Manda mensagem pra quem tu mais gostou de conversar', 'amor', { charisma: 3 }, 'rel:best', 2]] },
+      4: { q: 'Capão te conhece. Qual é o teu próximo passo?', opts: [['🏢 Pedir uma vaga na Concolores', 'fama', { respect: 3 }, 'rel:suminsky', 2], ['💪 Treino em dobro com o Felipe amanhã', 'fisico', {}, 'physique', 7], ['🌅 Convidar alguém pra ver o pôr do sol', 'amor', { charisma: 4 }, 'rel:best', 2]] },
+      5: { q: 'Amanhã é o último dia. O que tu promete pra ti mesmo?', opts: [['👑 Sair de Capão como uma LENDA', 'fama', { popularity: 6, respect: 2 }], ['🗿 Virar estátua de academia', 'fisico', {}, 'physique', 8], ['💍 Não voltar sozinho pra Porto Alegre', 'amor', { charisma: 5 }, 'rel:best', 3]] },
+    }[n];
+    const lines = [
+      reason === '2h' ? '🕑 Duas da manhã. O Stein apagou no banco do HB20.' : '😴 O Stein reclinou o banco do HB20 e dormiu.',
+      missed ? '⚠️ A missão do dia ficou pendente — isso vai pesar no final.' : '✅ Missão do dia cumprida.',
+    ];
+    this.mode = 'conquest';
+    this.hud.show(false);
+    this.mobile.show(false);
+    this.menus.showConquest(n, lines, s, decisions, (opt) => {
+      const [, path, fx, extra, amount] = opt;
+      s.path[path] = (s.path[path] || 0) + 1;
+      if (fx) this.applyFx(fx, true);
+      if (extra === 'physique') {
+        st.physique = Math.min(100, st.physique + amount);
+        this.player.setPhysique(st.physique / 100);
+      } else if (extra && extra.startsWith('rel:')) {
+        let who = extra.slice(4);
+        if (who === 'best') who = Object.entries(s.rel).sort((a, b) => b[1] - a[1])[0]?.[0];
+        if (who) this.addRel(who, amount);
+      }
+      this.menus.hide();
+      this.phone.deliver('night');
+      this.phone.openPhone({ onNext: () => {
+        this.phone.close();
+        this.startPhase(n + 1);
+      } });
+    });
   }
 
   pause() {
@@ -584,6 +900,26 @@ export class Game {
         return !!f.umbrellaCaught && !f.umbrellaReturned;
       case 'arlindo':
         return false;
+      case 'suminsky':
+        return (p === 2 && !f.whiskyReturned) || (p === 5 && !f.hasCamisa);
+      case 'recep':
+        return p === 2 && !f.d2recep;
+      case 'derick':
+        return (p >= 3 && !f.brownieDone && f.brownieQuest !== 'active') || (p === 5 && f.metGiovani && !f.heardDerick);
+      case 'pereira':
+        return p >= 3 && !f.pereiraDone;
+      case 'luiz':
+        return p >= 3 && !f.luizDone;
+      case 'cesar':
+        return p >= 4 && !f.kombiDone && f.cesarQuest !== 'active';
+      case 'caletti':
+        return p >= 4 && !f.calettiDone;
+      case 'felipe':
+        return !f.felipeDone && ['supino', 'esteira', 'halteres'].some((k) => !f[`gym_${k}_d${p}`]);
+      case 'renan':
+        return this.place?.id === 'boate' && !f.renanDealDone && !f.renanDealPending;
+      case 'giovani':
+        return p === 5 && !f.metGiovani;
       default:
         return this.deliveryTarget() === id;
     }
@@ -690,6 +1026,13 @@ export class Game {
     this.player.resting = false;
     applyFaint(s.sun);
     if (s.phase === 3) s.flags.faintedP3 = true;
+    if (s.sun.faints >= 3) {
+      // terceira insolação: o Stein realmente morre
+      this.bus.emit('faint', { n: s.sun.faints });
+      this.combat.cancelFight();
+      this.triggerEnding('insolacao');
+      return;
+    }
     s.flags.carriedLikeKid = true;
     this.bus.emit('faint', { n: s.sun.faints });
     this.cinema.play(this.cinema.faintScript(), {
@@ -705,16 +1048,125 @@ export class Game {
         this.applyFx({ popularity: -6 }, true);
         this.mode = 'play';
         this.hud.show(true);
-        this.hud.alert(`🥵 Desmaio ${s.sun.faints}`, s.sun.faints >= 2 ? 'Cuidado: 3 desmaios e é insolação na certa.' : 'Fique na sombra, beba água e use protetor.', 'danger', 4);
+        this.hud.alert(`🥵 INSOLAÇÃO ${s.sun.faints}/3`, s.sun.faints >= 2 ? 'Mais UMA e o Stein morre. Sombra, água, coco e protetor!' : 'Fique na sombra, beba água e use protetor.', 'danger', 5);
       },
     });
   }
 
   // ================================================================= finais
-  finalTrigger() {
+  /** Dia da Conquista final: o jogador escolhe o caminho; o desempenho decide o desfecho. */
+  finalTrigger(late = false) {
     this.bus.emit('final:trigger', {});
-    const id = evaluateEnding(this.state, this.achievements.count());
-    this.triggerEnding(id);
+    const s = this.state;
+    this.story.run(async (g, S) => {
+      g.mode = 'cutscene';
+      if (g.player.inCar) g.exitCar(true);
+      const o = finalOptions(s);
+      const st = s.stats;
+      const path = s.path;
+      let pick = null;
+      while (!pick || pick === 'locked') {
+        if (pick === 'locked') g.hud.alert('🔒 Caminho trancado', 'Tu não cumpriu os requisitos desse final.', 'danger', 3);
+        g.mode = 'cutscene';
+        pick = await S.choose(
+          late ? '🕑 2h da manhã do último dia — O DESTINO' : '🌅 DIA DA CONQUISTA — O DESTINO DE STEIN',
+          `Popularidade ${Math.round(st.popularity)} • Respeito ${Math.round(st.respect)} • Carisma ${Math.round(st.charisma)} • Físico ${Math.round(st.physique)} • Força ${Math.round(st.strength)} • R$ ${Math.round(s.money)}<br><small>Teu verão apontou mais pra: ${['fama', 'fisico', 'amor'].sort((a, b) => (path[b] || 0) - (path[a] || 0))[0].replace('fisico', 'físico').toUpperCase()}</small>`,
+          [
+            { label: o.vice ? '🏢 Aceitar ser VICE-CEO da Concolores' : '🔒 Vice-CEO (respeito 50 + vínculo com o Suminsky)', value: o.vice ? 'vice' : 'locked' },
+            { label: '🎯 Comprar a arma de paintball do Renan e tomar a Concolores', value: 'golpe' },
+            { label: o.dedicado ? '🏋️ Receber a estátua do mais dedicado da academia' : '🔒 Estátua da academia (físico 70)', value: o.dedicado ? 'dedicado' : 'locked' },
+            { label: '🥊 Desafiar o Felipe pela fortuna das academias', value: 'fortuna' },
+            { label: '❤️ Deixar a fama de lado e ficar mais um dia por um novo amor', value: 'amor' },
+            { label: '⭐ Ser a lenda do verão (o destino decide)', value: 'lenda' },
+          ],
+        );
+      }
+      s.flags.finalPath = pick;
+      if (pick === 'vice' || pick === 'dedicado') return g.triggerEnding(pick);
+      if (pick === 'lenda') return g.triggerEnding(evaluateEnding(s, g.achievements.count()));
+      if (pick === 'golpe') return g.finalGolpe(S);
+      if (pick === 'fortuna') return g.finalFelipe(S);
+      if (pick === 'amor') return g.finalAmor(S);
+    });
+  }
+
+  async finalGolpe(S) {
+    const g = this;
+    const s = this.state;
+    g.mode = 'play';
+    g.hud.show(true);
+    g.npcs.stage('renan', g.player.pos.x + 1.6, g.player.pos.z + 0.6, -Math.PI / 2, 'talk');
+    const price = Math.min(150, s.money);
+    await S.scene([
+      ['renan', 'Psiu, alemão. Fiquei sabendo que tu quer a Concolores. Arma de paintball TURBO: R$ 150. ' + (s.money < 150 ? 'Tu não tem? Faço fiado. Palavra de Renan.' : 'Pix ou dinheiro.')],
+      ['stein', 'Paintball. Sem ninguém se machucar de verdade. Só o orgulho do Suminsky.'],
+      ['erik', 'Tu é louco, alemão. Eu vou junto. Alguém tem que filmar.'],
+    ]);
+    s.money -= price;
+    g.npcs.get('renan').staged = false;
+    await S.fade(true);
+    g.enterPlaceNow('ceo');
+    const R = g.places.rooms.ceo;
+    const c = R.spots.front;
+    g.player.place(R.ox + 3.6, R.oz + 4.6, -Math.PI * 0.75);
+    g.player.setPose('kneel', 999);
+    g.npcs.stage('suminsky', c.x - 1.6, c.z, Math.PI / 2, 'kneel');
+    g.npcs.stage('seguranca', c.x - 0.4, c.z - 3.4, Math.PI * 0.3, 'kneel');
+    g.npcs.stage('rabelinni', c.x - 0.4, c.z + 3.4, Math.PI * 0.7, 'kneel');
+    await S.fade(false);
+    await S.scene([
+      ['suminsky', 'Stein?! Com uma arma de paintball na MINHA sala?! Segurança! Rabelinni! Defendam a Concolores!'],
+      ['rabelinni', 'Yo, é o alemão de novo! Hoje ele não sai do andar inteiro!'],
+      ['stein', 'Garra gaúcha, Suminsky. Hoje a Concolores muda de cor.'],
+    ]);
+    const ids = ['seguranca', 'rabelinni', 'suminsky'];
+    const poses = { hidden: 'kneel', aim: 'aim', shoot: 'aim', reload: 'idle', down: 'knock' };
+    const r = await S.game('shootout', {
+      enemies: [{ name: 'Segurança', hp: 2 }, { name: 'Rabelinni', hp: 2 }, { name: 'Suminsky (CEO)', hp: 4 }],
+      onState: (i, st) => {
+        g.npcs.stagePose(ids[i], poses[st] || 'idle');
+        if (st === 'shoot') g.audio.sfx('shot');
+      },
+      onPeek: (p) => g.player.setPose(p ? 'aim' : 'kneel', 999),
+    });
+    g.player.clearPose();
+    g.triggerEnding(r?.ok ? 'golpe' : 'derrota');
+  }
+
+  async finalFelipe(S) {
+    const g = this;
+    const s = this.state;
+    await S.fade(true);
+    g.enterPlaceNow('academia');
+    const R = g.places.rooms.academia;
+    const c = R.spots.felipe;
+    g.player.place(c.x + 2.5, c.z, -Math.PI / 2);
+    g.npcs.get('felipe').staged = false;
+    g.mode = 'play';
+    g.hud.show(true);
+    await S.fade(false);
+    await S.scene([
+      ['stein', 'Felipe. Eu quero a fortuna das academias. E vou ganhar no soco.'],
+      ['felipe', 'Tu?! Contra MIM?! ...Respeito a coragem. Mas eu vou te dobrar igual toalha de praia.'],
+    ]);
+    const res = await S.fight({ enemies: [{ id: 'felipe', hp: 230, dmg: 13, speed: 3.0, boss: true, x: c.x - 1, z: c.z, name: '🏋️ FELIPE GORDINHO' }], allies: s.flags.erikJoined ? ['erik'] : [], title: '🥊 A LUTA PELAS ACADEMIAS' });
+    g.triggerEnding(res === 'win' ? 'fortuna' : 'nocaute');
+  }
+
+  async finalAmor(S) {
+    const g = this;
+    const s = this.state;
+    await S.fade(true, 0.8);
+    g.setClock(20);
+    s.flags.cebolyDate = true;
+    const out = romanceOutcome(s);
+    s.flags.finalPartner = out.partner;
+    await S.fade(false, 0.5);
+    await S.cut([
+      { dur: 3.4, say: ['narrador', 'O Stein ficou mais um dia em Capão. Às 19h, uma mensagem: "Mesa pra dois no Ristorante Ceboly, 20h. Não se atrasa."'], cam: { from: [40, 18, 30], to: [30, 14, 10], look: [-30, 4, -110] } },
+      { dur: 2.6, say: ['stein', 'Não sei quem é. Mas eu sei que vou. De camiseta preta. Passada.'], cam: { from: () => g.player.pos.clone().add(new THREE.Vector3(2, 1.6, 2)), look: () => g.player.pos.clone().setY(1.3) } },
+    ]);
+    g.triggerEnding(out.id);
   }
 
   triggerEnding(id) {
@@ -737,6 +1189,11 @@ export class Game {
       return;
     }
     const e = ENDINGS[id];
+    this.combat.cancelFight();
+    this.storyInteract.clear();
+    this.phone.close();
+    this.slowmo = 0;
+    this.slowEl.classList.add('hidden');
     this.mode = 'ending';
     this.endingId = id;
     this.hud.show(false);
@@ -749,7 +1206,9 @@ export class Game {
     this.player.inCar = false;
     this.player.group.visible = true;
     this.bubbles.clear();
-    this.world.setTime(5);
+    this.exitPlaceNow();
+    if (!['casamento', 'garota', 'ricardao', 'pegadinha'].includes(id)) this.world.setTime(5);
+    this.nightmare(false);
     this.meta.endings[id] = (this.meta.endings[id] || 0) + 1;
     this.save.saveMeta(this.meta);
     this.bus.emit('ending', { id });
@@ -785,6 +1244,124 @@ export class Game {
     };
     this.epiEl.onclick = next;
     this.epiTimer = setTimeout(next, 6500);
+  }
+
+  // ======================================================= estabelecimentos
+  /** Teleporta pra dentro de uma sala (sem fade). who: 'erik' entra só o Erik. */
+  enterPlaceNow(roomId, { who = null } = {}) {
+    const R = this.places.activate(roomId);
+    if (!R) return;
+    this.place = R;
+    const ent = who === 'erik' ? this.comp.erik : this.ctrlEnt();
+    if (who === 'erik') this.ctrl = 'erik';
+    ent.place(R.spawn.x, R.spawn.z, R.spawn.h);
+    if (ent === this.player) {
+      this.player.inCar = false;
+      this.player.group.visible = true;
+      // o Erik entra junto
+      if (this.comp.erikJoined && !this.comp.erik.scripted) this.comp.erik.place(R.spawn.x - 0.6, R.spawn.z + 1.1, R.spawn.h);
+    }
+    this.camYaw = Math.PI / 2;
+    this.camPitch = 0.28;
+    this.snapCamera();
+    this.audio.setEngine(false);
+    this.bus.emit('place:enter', { id: roomId });
+  }
+
+  async enterPlace(roomId, opts = {}) {
+    await this.story.fade(true, 0.35);
+    this.enterPlaceNow(roomId, opts);
+    await this.story.fade(false, 0.35);
+  }
+
+  /** Sai pra rua, na porta do estabelecimento (sem fade). */
+  exitPlaceNow() {
+    const R = this.place;
+    this.place = null;
+    this.places.activate(null);
+    if (!R) return;
+    const pid = ROOM_PLACE[R.id];
+    const P = PLACES[pid];
+    const x = -38.3;
+    const z = P.door;
+    const ent = this.ctrlEnt();
+    ent.place(x, z, Math.PI / 2);
+    if (ent !== this.player) this.player.place(x - 0.3, z + 1, Math.PI / 2);
+    if (this.comp.erikJoined && this.ctrl !== 'erik') this.comp.erik.place(x + 0.4, z - 1.1, Math.PI / 2);
+    this.camYaw = -Math.PI / 2;
+    this.snapCamera();
+    this.bus.emit('place:exit', { id: R.id });
+  }
+
+  async exitPlace(force = false, { to = null } = {}) {
+    await this.story.fade(true, 0.35);
+    if (to) {
+      const was = this.ctrl;
+      this.enterPlaceNow(to);
+      if (was === 'erik') {
+        this.ctrl = 'stein';
+        const R = this.place;
+        this.comp.erik.place(R.spawn.x - 0.4, R.spawn.z - 1, R.spawn.h);
+      }
+    } else this.exitPlaceNow();
+    await this.story.fade(false, 0.35);
+  }
+
+  /** Preso! Fiança de R$ 50 — sem dinheiro, é fim de jogo. */
+  goToJail(reason = '') {
+    this.state.wanted = 0;
+    if (this.combat.chase) this.combat.chase = null;
+    this.traffic.resetPolice();
+    this.audio.setSiren(false);
+    this.story.reset();
+    this.storyInteract.clear();
+    this.combat.cancelFight();
+    this.story.run(async (g, S) => {
+      g.mode = 'cutscene';
+      await S.fade(true, 0.6);
+      if (g.player.inCar) g.exitCar(true);
+      g.setCtrl('stein');
+      g.enterPlaceNow('delegacia');
+      const R = g.places.rooms.delegacia;
+      g.player.place(R.spots.cell.x, R.spots.cell.z, Math.PI / 2);
+      g.npcs.stage('tadeu', R.spots.guard.x, R.spots.guard.z, -Math.PI / 2, 'talk');
+      g.mode = 'play';
+      await S.fade(false, 0.6);
+      const s = g.state;
+      await S.scene([
+        ['tadeu', `Cidadão Stein. Motivo: ${reason || 'bagunça na orla'}. A fiança é de R$ 50.`],
+        ['stein', s.money >= 50 ? 'Tá aqui. Cinquenta reais. Pode ficar com o troco da minha dignidade.' : 'Cinquenta?! Eu tenho... um cupom da Forno Pizzas e um chiclete.'],
+      ]);
+      const n = g.npcs.get('tadeu');
+      n.staged = false;
+      n.active = false;
+      n.group.visible = false;
+      if (s.money < 50) return g.triggerEnding('preso');
+      s.money -= 50;
+      g.applyFx({ respect: -4 }, true);
+      await S.fade(true, 0.5);
+      g.exitPlaceNow();
+      await S.fade(false, 0.5);
+      g.hud.alert('🚔 Liberado! (-R$ 50)', 'A Brigada te soltou. Comporte-se... ou pelo menos se esconda melhor.', 'info', 5);
+      g.resetQuestFlags();
+      g.story.run(DAY_SCRIPTS[s.phase]);
+      g.story.run((gg, SS) => gg.backgroundScripts(gg, SS));
+    });
+  }
+
+  /** Elevador da Concolores. */
+  elevator() {
+    this.story.run(async (g, S) => {
+      const to = await S.choose('🛗 Elevador da Concolores', 'Pra onde?', [
+        { label: '🏢 Térreo (recepção)', value: 'lobby' },
+        { label: '💻 Andar 7 — Desenvolvedores', value: 'devs' },
+        { label: '💼 Andar 12 — Sala do CEO', value: 'ceo' },
+        { label: '✕ Ficar aqui', value: null },
+      ]);
+      if (!to || to === g.place?.id) return;
+      g.audio.sfx('blip', { pitch: 880 });
+      await g.enterPlace(to);
+    });
   }
 
   // ============================================================ carro
@@ -861,10 +1438,25 @@ export class Game {
     this.last = now;
     dt = Math.min(dt, 0.05) * (this.timeScale || 1);
     this.t += dt;
+    // especial 2x: o mundo anda devagar, o Stein não
+    if (this.slowmo > 0) {
+      this.slowmo -= dt;
+      if (this.slowmo <= 0) {
+        this.slowEl.classList.add('hidden');
+        this.hud?.alert('⚡ Especial acabou', 'Volta amanhã.', 'info', 1.5);
+      }
+    }
+    this.wdt = dt * (this.slowmo > 0 && this.mode === 'play' ? 0.4 : 1);
     try {
       this.update(dt);
     } catch (e) {
       console.error(e);
+    }
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt * 1.8);
+      const k = this.shake * 0.12;
+      this.camera.position.x += (Math.random() - 0.5) * k;
+      this.camera.position.y += (Math.random() - 0.5) * k;
     }
     this.renderer.render(this.scene, this.camera);
     this.input.endFrame();
@@ -886,15 +1478,26 @@ export class Game {
       this.updateCamera(dt, false);
     } else if (m === 'minigame') {
       this.minigames.update(dt, input);
+      this.mini2.update(dt, input);
       this.updateCamera(dt, false);
     } else if (m === 'paused') {
       if (input.hit('Escape')) this.resume();
+    } else if (m === 'phone') {
+      if (input.hit('Escape', 'KeyP')) this.phone.close();
+      this.updateCamera(dt, false);
     } else if (m === 'cutscene' || m === 'ending') {
       this.cinema.update(dt);
       if (input.hit('Escape') && this.cinema.active) this.cinema.skip();
     } else if (m === 'phaseIntro') {
       if (input.hit('Space', 'Enter', 'KeyE')) this.menus.skipFn?.();
     }
+    // histórias, lutas, companheiros e lugares
+    if (m !== 'paused' && m !== 'menu' && m !== 'phone') {
+      this.story.update(dt);
+      this.combat.update(dt, this.wdt);
+    }
+    if (m !== 'paused' && m !== 'menu') this.comp.update(dt, this.wdt);
+    this.places.update(dt, this.t);
     // animações sempre vivas
     if (m !== 'paused') {
       const s = this.state;
@@ -904,8 +1507,12 @@ export class Game {
       this.car.update(dt, isStereo ? pulse : 0, isStereo && so.on);
       if (!this.player.inCar) {
         const dCar = Math.hypot(this.player.pos.x - this.car.pos.x, this.player.pos.z - this.car.pos.z);
-        const danceOk = so.on && so.volume >= 4 && dCar < soundRadius(so.volume) * 0.6;
+        const danceOk = so.on && so.volume >= 4 && dCar < soundRadius(so.volume) * 0.6 && !this.place;
+        const swimming = !this.place && this.player.pos.x > this.world.shoreAt(this.player.pos.z) + 3.2;
         this.player.update(dt, {
+          swimming,
+          guard: !!this.combat.fight && this.ctrl === 'stein',
+          carrying: this.comp.whisky.mode === 'shoulder' && this.comp.whisky.visible && this.state.phase === 2 && !this.state.flags.whiskyReturned,
           dance: (isStereo && danceOk) || (this.mode === 'minigame' && this.minigameKind === 'danca'),
           beat: this.audio.beat(),
           talking: this.player.talking,
@@ -914,10 +1521,10 @@ export class Game {
           onStep: () => this.audio.sfx('step', { sand: this.world.surfaceAt(this.player.pos.x, this.player.pos.z) === 'sand' }),
         });
       }
-      this.npcs.update(dt, this.camera.position);
-      if (m === 'play' || m === 'dialog' || m === 'minigame' || m === 'menu') this.traffic.update(dt, true);
+      this.npcs.update(this.wdt, this.camera.position);
+      if ((m === 'play' || m === 'dialog' || m === 'minigame' || m === 'menu') && !this.place) this.traffic.update(this.wdt, !this.inNightmare);
       else this.traffic.updateLightsOnly(dt);
-      const focus = this.player.inCar ? this.car.pos : this.player.pos;
+      const focus = this.place ? this.ctrlPos() : this.ctrl !== 'stein' ? this.ctrlPos() : this.player.inCar ? this.car.pos : this.player.pos;
       this.world.update(dt, this.camera, m === 'menu' ? new THREE.Vector3(0, 0, 10) : focus);
       if (m !== 'play') {
         if (this.lastMode === 'play') {
@@ -950,8 +1557,9 @@ export class Game {
   }
 
   snapCamera() {
-    const target = this.player.inCar ? this.car.pos.clone().setY(1.2) : this.player.pos.clone().setY(1.25);
-    const d = this.player.inCar ? 7 : this.camDist;
+    const inCar = this.player.inCar && this.ctrl === 'stein';
+    const target = inCar ? this.car.pos.clone().setY(1.2) : this.ctrlEnt().pos.clone().setY(1.25);
+    const d = inCar ? 7 : this.place ? 3.5 : this.camDist;
     this.camera.position.set(target.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * d, target.y + Math.sin(this.camPitch) * d, target.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * d);
     this.camera.lookAt(target);
   }
@@ -966,7 +1574,7 @@ export class Game {
       this.camDist = clamp(this.camDist + input.wheel * 0.5, 2.4, 9);
     }
     this.camUserT -= dt;
-    const inCar = this.player.inCar;
+    const inCar = this.player.inCar && this.ctrl === 'stein';
     let target;
     let dist;
     let pitch = this.camPitch;
@@ -979,8 +1587,10 @@ export class Game {
         this.camYaw = dampAngle(this.camYaw, behind, 2.5, dt);
       }
     } else {
-      target = this.player.pos.clone().setY(1.25 - this.player.sink);
-      dist = this.camDist;
+      const E = this.ctrlEnt();
+      const tall = this.ctrl === 'whisky' ? 0.6 : this.ctrl === 'erik' ? 1.45 : 1.25;
+      target = E.pos.clone().setY(tall - (E.sink || 0));
+      dist = this.ctrl === 'whisky' ? Math.min(this.camDist, 3.0) : this.place ? Math.min(this.camDist, 4.2) : this.camDist;
     }
     const dir = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.camYaw) * Math.cos(pitch));
     // colisão da câmera com os prédios
@@ -999,6 +1609,12 @@ export class Game {
     }
     const desired = target.clone().addScaledVector(dir, Math.max(1.2, d));
     desired.y = Math.max(desired.y, 0.4);
+    if (this.place) {
+      const R = this.place;
+      desired.x = clamp(desired.x, R.ox - R.w / 2 + 0.35, R.ox + R.w / 2 - 0.35);
+      desired.z = clamp(desired.z, R.oz - R.d / 2 + 0.35, R.oz + R.d / 2 - 0.35);
+      desired.y = Math.min(desired.y, R.h - 0.3);
+    }
     this.camera.position.lerp(desired, 1 - Math.exp(-14 * dt));
     this.camera.lookAt(target);
   }
@@ -1048,12 +1664,45 @@ export class Game {
       this.audio.sfx('horn');
       if (Math.random() < 0.5) this.bubbles.say('stein', 'Fom fom! 📯', 1.4, 'stein');
     }
+    // relógio do dia (8h → 2h)
+    for (const e of stepClock(s.clock, this.wdt)) {
+      if (e.type === 'party') {
+        this.npcs.relocate(['renan', 'luana', 'duda', 'manu'], s.phase);
+        this.hud.alert('🪩 22h: COMEÇOU A FESTA NA LAJE DO CAPÃO!', 'Pista oeste, perto da Delegacia. Até as 2h. Leva dinheiro pras bebidas!', 'info', 6);
+      } else if (e.type === 'night') {
+        this.car.setHeadlights(true);
+        this.hud.alert('🌙 Anoiteceu em Capão', 'O sol foi embora: sem risco de insolação até amanhã.', 'info', 4);
+      } else if (e.type === 'end') return this.endDay('2h');
+      else if (e.type === 'hour') {
+        this.phone.deliver('day');
+        if (e.hour === 1) this.hud.alert('🕐 1h da manhã', 'Às 2h o Stein apaga no HB20 e o dia acaba.', 'danger', 4);
+      }
+    }
+    this.skyT = (this.skyT || 0) - dt;
+    if (this.skyT <= 0 && !this.inNightmare) {
+      this.skyT = 0.5;
+      this.world.setHour(s.clock.hour, { finale: !!s.flags.voltaFinal });
+    }
+    // celular, troca de personagem, especial e soco
+    if (input.hit('KeyP')) {
+      this.mode = 'phone';
+      this.input.releaseLock();
+      this.hud.show(false);
+      this.phone.openPhone();
+      return;
+    }
+    if (input.hit('KeyC') && !this.combat.fight) this.cycleCtrl();
+    if (input.hit('KeyX')) this.activateSpecial();
+    if (input.hit('KeyF') && this.ctrl !== 'whisky') this.combat.tryPunch();
+    if (this.ctrl !== 'stein') return this.updateOther(dt);
 
     const sunFx = sunEffects(s.sun.exposure);
-    const dyn = this.traffic.obstacles();
+    const dyn = [...this.traffic.obstacles(), ...this.combat.obstacles()];
     let running = false;
-    if (p.inCar) {
-      car.drive(dt, input, this.world.colliders, dyn);
+    if (p.scripted) {
+      // parado esperando (ex.: do lado de fora da Casa do Medo)
+    } else if (p.inCar) {
+      car.drive(dt * (this.slowmo > 0 ? 1.3 : 1), input, this.world.colliders, dyn, this.world.surfaceAt(car.pos.x, car.pos.z));
       this.audio.setEngineLoad(Math.abs(car.speed) / 15, Math.abs(car.throttle));
       this.checkParking(dt);
       this.hud.setPrompts([
@@ -1073,7 +1722,9 @@ export class Game {
           input.consume('KeyE');
         }
       } else {
-        running = p.move(dt, input, this.camYaw, this.world.colliders, { speedMul: sunFx.speedMul, canRun: sunFx.canRun, dynamic: [...dyn, { x: car.pos.x + car.forward.x * 1.2, z: car.pos.z + car.forward.z * 1.2, r: 0.95 }, { x: car.pos.x - car.forward.x * 1.2, z: car.pos.z - car.forward.z * 1.2, r: 0.95 }] });
+        const carObs = this.place ? [] : [{ x: car.pos.x + car.forward.x * 1.2, z: car.pos.z + car.forward.z * 1.2, r: 0.95 }, { x: car.pos.x - car.forward.x * 1.2, z: car.pos.z - car.forward.z * 1.2, r: 0.95 }];
+        const swim = !this.place && p.pos.x > this.world.shoreAt(p.pos.z) + 3.2;
+        running = p.move(dt, input, this.camYaw, this.world.colliders, { speedMul: sunFx.speedMul * (swim ? 0.85 : 1) * (this.combat.fight ? 0.9 : 1), canRun: sunFx.canRun, boost: this.slowmo > 0 ? 2 : 1, dynamic: this.place ? [] : [...dyn, ...carObs] });
       }
       this.handleInteractions(dt);
     }
@@ -1086,7 +1737,7 @@ export class Game {
     const pz = p.inCar ? car.pos.z : p.pos.z;
     const shore = this.world.shoreAt(pz);
     const inWater = !p.inCar && px > shore;
-    this.inShade = p.inCar || this.world.isShaded(px, pz);
+    this.inShade = p.inCar || !!this.place || this.world.isShaded(px, pz);
     const resting = !!p.resting && this.inShade;
     if (!p.inCar && this.inShade) this.bus.emit('shade', { dt });
     if (resting) this.bus.emit('rest', { dt });
@@ -1102,7 +1753,8 @@ export class Game {
     this.wasInWater = inWater;
 
     // sol
-    const sunEv = stepSun(s.sun, dt, { intensity: PHASE_INTENSITY[s.phase], inShade: this.inShade, resting, inWater, running });
+    const sunI = this.place || this.inNightmare ? 0 : sunStrength(s.clock.hour) * (s.phase === 3 ? 1.25 : 1);
+    const sunEv = stepSun(s.sun, this.wdt, { intensity: sunI, inShade: this.inShade || sunI === 0, resting, inWater, running });
     p.setSunburn(s.sun.exposure);
     for (const e of sunEv) {
       if (e.type === 'faint') return this.faint();
@@ -1124,7 +1776,7 @@ export class Game {
       sensitivity,
       playerNear: dCar < Math.max(R, 10),
       atSpot: !!spot,
-      policeEnabled: s.phase >= 2,
+      policeEnabled: s.phase >= 2 && !this.kombiActive() && !this.place,
       patrolActive: this.traffic.patrolActive,
       decayEnabled: s.phase >= 2,
       sunPenalty: sunFx.popMul,
@@ -1140,7 +1792,11 @@ export class Game {
     }
     if (so.maxStreak10 >= 20 && !s.flags.terrorShown) s.flags.terrorShown = true;
 
-    // fase 3: entregas
+    // fase 3: entregas (cada uma com um imprevisto diferente, pra não ficar repetitivo)
+    if (s.flags.deliveryActive && !this.deliveryEvt && this.deliveryTimer < 62) {
+      this.deliveryEvt = true;
+      this.story.run((g, S) => this.deliveryEvent(g, S, s.counters.deliveries));
+    }
     if (s.flags.deliveryActive) {
       this.deliveryTimer -= dt;
       if (this.deliveryTimer <= 0) {
@@ -1165,7 +1821,7 @@ export class Game {
       this.umbrellaObj.rotation.set(Math.sin(u.t * 3) * 0.6, u.t * 4, Math.cos(u.t * 2) * 0.5);
     }
     // fase 5: portais
-    if (s.phase === 5 && p.inCar && s.counters.checkpoints < GATES.length) {
+    if (s.flags.voltaFinal && p.inCar && s.counters.checkpoints < GATES.length) {
       const g = GATES[s.counters.checkpoints];
       if (Math.hypot(car.pos.x - g.x, car.pos.z - g.z) < 7) this.passGate(g);
     }
@@ -1186,6 +1842,155 @@ export class Game {
       this.cooldowns.tick = 0.4;
       this.bus.emit('tick', {});
     }
+  }
+
+  /** Imprevistos das entregas de picolé (um diferente em cada entrega). */
+  async deliveryEvent(g, S, k) {
+    const P = g.player;
+    if (k === 0) {
+      g.npcs.stage('amb3', P.pos.x + 1.4, P.pos.z + 0.8, -Math.PI / 2, 'sad');
+      const v = await S.talk('amb3', [['banhista', '(um guri chorando) Moço... me dá um pedacinho do picolé? Meu caiu na areia...']], [
+        { t: '🍦 Dar uma mordida pro guri (perde 10s)', v: 'dar', fx: { charisma: 3, popularity: 2 }, tag: 'pos' },
+        { t: 'Desculpa, campeão, é encomenda!', v: 'nao', fx: { popularity: -1 } },
+      ]);
+      if (v === 'dar') g.deliveryTimer = Math.max(8, g.deliveryTimer - 10);
+      const n = g.npcs.get('amb3');
+      n.staged = false;
+    } else if (k === 1) {
+      g.audio.sfx('seagull');
+      g.hud.alert('🐦 GAIVOTA NO PICOLÉ!', 'Aperte [Espaço] várias vezes pra espantar!', 'danger', 3);
+      let hits = 0;
+      const ok = await S.until(() => {
+        if (g.input.hit('Space')) {
+          hits++;
+          P.setPose('cheer', 0.2);
+        }
+        return hits >= 6;
+      }, 3.5);
+      if (ok === 'timeout') {
+        g.deliveryTimer = Math.max(5, g.deliveryTimer - 22);
+        g.hud.alert('🐦 A gaivota levou um pedaço!', 'O picolé derreteu mais rápido...', 'danger', 3);
+      } else {
+        g.applyFx({ respect: 2 });
+        g.hud.alert('💪 Espantou a gaivota!', '', 'info', 2);
+      }
+    } else {
+      g.npcs.stage('facundo', P.pos.x + 1.4, P.pos.z - 0.8, -Math.PI / 2, 'talk');
+      const v = await S.talk('facundo', [['facundo', '¡Che, alemán! Te pago quince reales por ese helado. ¡Hace un calor bárbaro!']], [
+        { t: '💸 Vender por R$ 15 (e voltar pegar outro)', v: 'vender' },
+        { t: 'No, no, es para la señora Tati!', v: 'nao', fx: { respect: 2 } },
+      ]);
+      g.npcs.get('facundo').staged = false;
+      if (v === 'vender') {
+        S.money(15, 'picolé vendido');
+        g.state.flags.deliveryActive = false;
+        g.hud.alert('🍦 Vendeu o picolé!', 'Volte na Tia Cleusa pra pegar outro.', 'info', 4);
+      }
+    }
+  }
+
+  kombiActive() {
+    return (this.state.flags.kombiUntil || 0) >= this.state.phase;
+  }
+
+  /** Especial "Acelera a velocidade e deixa no 2x": uma vez por dia, o mundo desacelera. */
+  activateSpecial() {
+    const f = this.state.flags;
+    const k = 'special' + this.state.phase;
+    if (this.ctrl !== 'stein') {
+      this.hud.alert('⚡ Só o Stein tem o especial', 'Troque pro Stein com [C].', 'info', 2);
+      return;
+    }
+    if (f[k]) {
+      this.hud.alert('⚡ Especial já usado hoje', 'Ele recarrega amanhã (uma vez por dia).', 'danger', 2.5);
+      return;
+    }
+    f[k] = true;
+    this.slowmo = 7;
+    this.slowEl.classList.remove('hidden');
+    this.audio.sfx('slowmo');
+    this.bubbles.say('stein', 'ACELERA A VELOCIDADE E DEIXA NO 2x!', 2.4, 'stein');
+    this.bus.emit('special', {});
+  }
+
+  /** Controle do Erik ou do Whisky. */
+  updateOther(dt) {
+    const input = this.input;
+    const s = this.state;
+    const E = this.ctrlEnt();
+    if (this.ctrl === 'erik') {
+      const swim = !this.place && E.pos.x > this.world.shoreAt(E.pos.z) + 3.2;
+      E.move(dt, input, this.camYaw, this.world.colliders, { speedMul: swim ? 0.9 : 1.05, canRun: true, dynamic: this.place ? [] : this.traffic.obstacles() });
+      E.update(dt, { swimming: swim, guard: !!this.combat.fight, onStep: () => this.audio.sfx('step', { sand: this.world.surfaceAt(E.pos.x, E.pos.z) === 'sand' }) });
+    } else {
+      E.control(dt, input, this.camYaw, this.world.colliders);
+      if (input.hit('Space')) {
+        E.bark(0.8);
+        this.audio.sfx('bark');
+        const n = this.npcs.list.find((x) => x.active && !x.staged && Math.hypot(x.x - E.pos.x, x.z - E.pos.z) < 4);
+        if (n) this.bubbles.say(n, this.picker.pick('dogfan', ['Que cachorrinho bravo!', 'Ai que fofo, ele tá latindo pra mim!', 'É o Whisky do alemão!', 'Cuidado, ele morde?']), 2);
+      }
+    }
+    this.handleOtherInteractions(dt);
+    this.updateCamera(dt, true);
+    this.updateMarkers();
+    if ((this.cooldowns.tick || 0) <= 0) {
+      this.cooldowns.tick = 0.4;
+      this.bus.emit('tick', {});
+    }
+  }
+
+  handleOtherInteractions() {
+    const input = this.input;
+    const E = this.ctrlEnt();
+    const P = E.pos;
+    const opts = [];
+    const add = (d, text, fn) => opts.push({ d, text, fn });
+    for (const [id, it] of this.storyInteract) {
+      const q = it.pos();
+      if (!q) continue;
+      const d = Math.hypot(q.x - P.x, q.z - P.z);
+      if (d < it.r) add(d - 0.5, it.text, it.fire);
+    }
+    if (this.ctrl === 'whisky') {
+      const pol = this.traffic.police;
+      if (pol.group.visible && Math.hypot(pol.group.position.x - P.x, pol.group.position.z - P.z) < 3 && !this.state.flags.xixi) add(0.5, '🐶 Fazer xixi no pneu da viatura', () => {
+        this.state.flags.xixi = true;
+        this.applyFx({ popularity: 4, respect: -1 });
+        this.hud.toast('🐶', 'EASTER EGG', 'O Whisky batizou a viatura da Brigada.');
+      });
+      const L = LANDMARKS.letreiro;
+      if (Math.hypot(P.x - (L.x - 2), P.z) < 4 && !this.state.flags['cavar' + this.state.phase]) add(1, '🐶 Cavar na areia do letreiro', () => {
+        this.state.flags['cavar' + this.state.phase] = true;
+        this.state.money += 20;
+        this.hud.toast('🐶', 'O WHISKY ACHOU R$ 20!', 'Enterrados no letreiro. Capão é generosa.');
+        this.audio.sfx('coin');
+      });
+      const r = this.npcs.get('renan');
+      if (r?.active && Math.hypot(r.x - P.x, r.z - P.z) < 2.5) add(0.8, '🐶 Rosnar pro Renan', () => {
+        E.forcePose = 'bark';
+        setTimeout(() => (E.forcePose = null), 900);
+        this.audio.sfx('bark');
+        this.bubbles.say(r, 'Ô cachorro, eu sou do bem! ...Mais ou menos.', 2.4);
+      });
+    } else if (!this.place) {
+      for (const dd of this.places.doors) {
+        const d = Math.hypot(dd.x - P.x, dd.z - P.z);
+        if (d < 2.4 && !['delegacia', 'boate'].includes(dd.place)) add(d, `🚪 Entrar: ${dd.name}`, () => this.enterPlace(PLACE_ROOM[dd.place]));
+      }
+    } else {
+      const R = this.place;
+      const d = Math.hypot(R.exit.x - P.x, R.exit.z - P.z);
+      if (d < 1.8 && R.id !== 'escape') add(d, '🚪 Sair', () => this.exitPlace());
+    }
+    opts.sort((a, b) => a.d - b.d);
+    const prompts = [];
+    if (opts.length) prompts.push({ key: 'E', text: opts[0].text });
+    prompts.push({ key: 'C', text: 'Trocar personagem' });
+    if (this.ctrl === 'whisky') prompts.push({ key: 'Espaço', text: 'Latir' });
+    if (this.ctrl === 'erik') prompts.push({ key: 'F', text: 'Soco' });
+    this.hud.setPrompts(prompts);
+    if (input.hit('KeyE') && opts.length) opts[0].fn();
   }
 
   throttleEmit(key, every, type, payload) {
@@ -1235,7 +2040,7 @@ export class Game {
     const s = this.state;
     const so = s.sound;
     const car = this.car;
-    if (s.phase < 2 || s.phase === 5) {
+    if (s.flags.voltaFinal || this.place) {
       this.npcs.setGather(null);
       this.hud.setSpot(null);
       return null;
@@ -1278,7 +2083,11 @@ export class Game {
       if (m) list.push({ x: m.x, z: m.z, kind: 'beam', color: '#ffd23f' });
     }
     const s = this.state;
-    if (s.phase >= 2 && s.phase <= 4) for (const sp of Object.values(SPOTS)) if (!s.counters.spots.includes(sp.id)) list.push({ x: sp.x, z: sp.z, kind: 'ring', color: '#2ec4b6', r: sp.r });
+    if (!s.flags.voltaFinal) for (const sp of Object.values(SPOTS)) if (!s.counters.spots.includes(sp.id)) list.push({ x: sp.x, z: sp.z, kind: 'ring', color: '#2ec4b6', r: sp.r });
+    for (const fn of this.story.markers.values()) {
+      const m = fn(this);
+      if (m) list.push({ x: m.x, z: m.z, kind: 'beam', color: '#ff9f1c' });
+    }
     if (this.cuiaObj) list.push({ x: CUIA_SPOT.x, z: CUIA_SPOT.z, kind: 'beam', color: '#ff9f1c' });
     if (this.umbrellaObj && !s.flags.umbrellaCaught) list.push({ x: this.umbrellaObj.position.x, z: this.umbrellaObj.position.z, kind: 'beam', color: '#ff5d8f' });
     if (s.flags.umbrellaCaught && !s.flags.umbrellaReturned) {
@@ -1319,8 +2128,38 @@ export class Game {
     const eOpts = [];
     const add = (d, text, fn) => eOpts.push({ d, text, fn });
 
-    const dDoor = Math.min(Math.hypot(P.x - car.doorPoint(0.7).x, P.z - car.doorPoint(0.7).z), Math.hypot(P.x - car.pos.x, P.z - car.pos.z) - 0.8);
-    if (dDoor < 1.9) add(dDoor + 0.3, 'Entrar no HB20', () => this.enterCar());
+    // roteiros de missão
+    for (const [id, it] of this.storyInteract) {
+      const q = it.pos();
+      if (!q) continue;
+      const d = Math.hypot(q.x - P.x, q.z - P.z);
+      if (d < it.r) add(d - 0.6, it.text, it.fire);
+    }
+    if (this.place) {
+      // dentro de um estabelecimento
+      const R = this.place;
+      const dx = Math.hypot(R.exit.x - P.x, R.exit.z - P.z);
+      if (dx < 1.8 && R.id !== 'delegacia' && R.id !== 'escape') add(dx, R.id === 'devs' || R.id === 'ceo' ? '🛗 Elevador' : '🚪 Sair pra rua', () => (R.id === 'devs' || R.id === 'ceo' ? this.elevator() : this.exitPlace()));
+      const el = R.spots.elevator;
+      if (el) {
+        const de = Math.hypot(el.x - P.x, el.z - P.z);
+        if (de < 2) add(de, '🛗 Pegar o elevador', () => this.elevator());
+      }
+    } else {
+      const skin = this.car.skin === 'kombi' ? 'Kombi' : 'HB20';
+      const dDoor = Math.min(Math.hypot(P.x - car.doorPoint(0.7).x, P.z - car.doorPoint(0.7).z), Math.hypot(P.x - car.pos.x, P.z - car.pos.z) - 0.8);
+      if (dDoor < 1.9) add(dDoor + 0.3, `Entrar na ${skin === 'Kombi' ? 'Kombi' : 'no HB20'}`.replace('na no', 'no'), () => this.enterCar());
+      if (dDoor < 2.2 && this.dayMainDone && s.phase < FINAL_DAY) add(dDoor + 0.45, '😴 Dormir no carro (encerrar o dia)', () => this.requestSleep());
+      for (const dd of this.places.doors) {
+        const d = Math.hypot(dd.x - P.x, dd.z - P.z);
+        if (d > 2.6) continue;
+        if (dd.place === 'delegacia') add(d + 0.2, '🚔 Delegacia (só entra preso 😅)', () => this.hud.alert('🚔 Brigada Militar', 'Melhor não. Sério.', 'info', 2));
+        else if (dd.place === 'boate' && !isParty(s.clock.hour)) add(d, '🪩 Laje do Capão — abre às 22h', () => this.hud.alert('🪩 Fechado', `A festa começa às 22h. Agora são ${fmtHour(s.clock.hour)}. (Celular [P] → esperar a festa)`, 'info', 3));
+        else add(d, `${dd.icon} Entrar: ${dd.name}`, () => this.enterPlace(PLACE_ROOM[dd.place]));
+      }
+      const al = inAlley(P.x, P.z);
+      if (al && (this.state.wanted || 0) >= 1) this.hud.setSpot(`🅿 ${al.name}: fique parado pra se esconder`, 0);
+    }
 
     let best = null;
     let bd = 2.7;
@@ -1410,19 +2249,21 @@ export class Game {
     const prompts = [];
     if (eOpts.length) prompts.push({ key: 'E', text: eOpts[0].text });
     // ação contextual (Espaço)
-    const dTrunk = Math.hypot(P.x - car.trunkPoint(0.5).x, P.z - car.trunkPoint(0.5).z);
+    const dTrunk = this.place ? 99 : Math.hypot(P.x - car.trunkPoint(0.5).x, P.z - car.trunkPoint(0.5).z);
     let space = null;
-    if (dTrunk < 2.4) space = { text: s.sound.on ? 'Desligar o som 🔇' : 'Ligar o som 🔊', fn: () => this.toggleStereo() };
+    if (this.combat.fight) space = { text: 'Esquivar', fn: () => {} };
+    else if (dTrunk < 2.4) space = { text: s.sound.on ? 'Desligar o som 🔇' : 'Ligar o som 🔊', fn: () => this.toggleStereo() };
     else {
       const watchers = this.npcs.list.filter((n) => n.active && !n.staged && Math.hypot(n.x - P.x, n.z - P.z) < 9).length;
       if (watchers >= 2 && !p.resting) space = { text: 'Fazer pose 😎', fn: () => this.strikePose(watchers) };
     }
     if (space) prompts.push({ key: 'Espaço', text: space.text });
+    if (this.combat.fight) prompts.push({ key: 'F', text: 'Soco' });
     if (p.resting) prompts.length = 0;
     if (p.resting) prompts.push({ key: 'WASD', text: this.inShade ? 'Descansando na sombra... (mova-se para levantar)' : 'Sentado no sol! Isso não refresca.' });
     this.hud.setPrompts(prompts);
     if (input.hit('KeyE') && eOpts.length && !p.resting) eOpts[0].fn();
-    else if (input.hit('Space') && space) space.fn();
+    else if (input.hit('Space') && space && !this.combat.fight) space.fn();
   }
 
   strikePose(watchers) {
@@ -1445,8 +2286,8 @@ export class Game {
       state: () => g.state,
       mode: () => g.mode,
       teleport: (x, z) => {
-        if (g.player.inCar) g.car.place(x, z, g.car.heading);
-        else g.player.place(x, z);
+        if (g.player.inCar && g.ctrl === 'stein') g.car.place(x, z, g.car.heading);
+        else g.ctrlEnt().place(x, z);
       },
       setStats: (o) => Object.assign(g.state.stats, o),
       setFlags: (o) => Object.assign(g.state.flags, o),
@@ -1472,6 +2313,23 @@ export class Game {
       timeScale: (k) => (g.timeScale = k),
       fps: () => g.fps,
       placeCar: (x, z, h) => g.car.place(x, z, h),
+      setClock: (h) => g.setClock(h),
+      enter: (id) => g.enterPlaceNow(id),
+      exit: () => g.exitPlaceNow(),
+      ctrl: (id) => g.setCtrl(id),
+      endDay: () => g.endDay('debug'),
+      setMoney: (v) => (g.state.money = v),
+      story: () => [...g.story.quests.values()],
+      special: () => g.activateSpecial(),
+      punch: () => g.combat.tryPunch(),
+      fight: () => g.combat.fight && { hp: g.state.hp, enemies: g.combat.fight.enemies.map((e) => [e.id, e.hp, e.st]) },
+      killEnemies: () => g.combat.fight?.enemies.forEach((e) => (e.hp = 0, e.st = 'down')),
+      wanted: (v) => (g.state.wanted = v),
+      interact: () => [...g.storyInteract.keys()],
+      fireInteract: (k) => g.storyInteract.get(k)?.fire(),
+      phone: () => g.phone,
+      places: () => g.places,
+      final: () => g.finalTrigger(),
     };
   }
 }

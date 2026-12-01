@@ -1,0 +1,214 @@
+// Elenco novo (documento "O QUE MELHORAR NO GAME"): aparência, onde fica em cada dia e diálogo.
+// As aparências seguem as descrições do documento; quando chegarem as fotos, é só ajustar os specs.
+
+const PI = Math.PI;
+const S = (g, room, spot, h = 0, extra = {}) => {
+  const R = g.places?.rooms[room];
+  const p = R && (Array.isArray(R.spots[spot]) ? R.spots[spot][extra.i || 0] : R.spots[spot]);
+  return p ? { x: p.x, z: p.z, h, ...extra } : { x: 0, z: 0, h };
+};
+const ALL = [1, 2, 3, 4, 5, 6];
+
+export const CAST_SPEAKERS = {
+  erik: { name: 'Erik', color: '#7bdff2', emoji: '🧢' },
+  suminsky: { name: 'Eduardo Suminsky (CEO)', color: '#2fbf71', emoji: '💼' },
+  renan: { name: 'Renan', color: '#ffe066', emoji: '😏' },
+  renanBoss: { name: 'RENAN DO PESADELO', color: '#ff3d3d', emoji: '👹' },
+  giovani: { name: 'Giovani', color: '#9ec1ff', emoji: '👕' },
+  derick: { name: 'Derick (o Jack Brownie)', color: '#c3a16b', emoji: '🍫' },
+  sesso: { name: 'Sesso', color: '#d0d0d0', emoji: '🦴' },
+  caletti: { name: 'Caletti', color: '#ff4d6d', emoji: '🖤' },
+  cesar: { name: 'Seu César', color: '#ffd166', emoji: '🧴' },
+  alisson: { name: 'Alisson', color: '#ffb703', emoji: '🧽' },
+  felipe: { name: 'Felipe Gordinho', color: '#ff9f1c', emoji: '🏋️' },
+  pereira: { name: 'Treinador Pereira', color: '#4cc9f0', emoji: '🏊' },
+  luiz: { name: 'Luiz Gaudério', color: '#e9c46a', emoji: '🎸' },
+  tonho: { name: 'Seu Tonho (Forno Pizzas)', color: '#ff7b54', emoji: '🍕' },
+  leandro: { name: 'Leandro (dev)', color: '#a0c4ff', emoji: '💻' },
+  lucas: { name: 'Lucas (dev)', color: '#80ed99', emoji: '🤬' },
+  rabelinni: { name: 'Rabelinni (dev)', color: '#ff3df2', emoji: '🎤' },
+  iston: { name: 'Iston, o barbeiro', color: '#f28482', emoji: '💈' },
+  morcego: { name: 'Seu Morcego (Casa do Medo)', color: '#b5179e', emoji: '🦇' },
+  luana: { name: 'Luana', color: '#ff8fab', emoji: '💃' },
+  duda: { name: 'Duda', color: '#cdb4db', emoji: '🍹' },
+  manu: { name: 'Manu', color: '#90e0ef', emoji: '🌺' },
+  kelly: { name: 'Kelly (mulher do Caletti)', color: '#ffafcc', emoji: '💅' },
+  ricardao: { name: 'Ricardão', color: '#e76f51', emoji: '💪' },
+  seguranca: { name: 'Segurança da Concolores', color: '#adb5bd', emoji: '🕶️' },
+  recep: { name: 'Recepcionista', color: '#bde0fe', emoji: '☎️' },
+  whisky: { name: 'Whisky', color: '#f4a261', emoji: '🐶' },
+  jhonny: { name: 'Jhonny', color: '#e9c46a', emoji: '🐩' },
+};
+
+// Quem pode virar par romântico no final do Ceboly (homem ou mulher)
+export const ROMANCE = ['bianca', 'carol', 'julia', 'luana', 'duda', 'manu', 'ronaldao', 'renan', 'caletti', 'felipe', 'pereira', 'luiz', 'giovani'];
+
+export const CAST = [
+  {
+    id: 'suminsky',
+    spec: { person: true, height: 1.78, skin: '#efc9ad', hair: { style: 'curlyFade', color: '#5a3a22' }, beard: 'goatee', beardColor: '#4a2f1c', eye: '#5b3a22', top: 'suit', topColor: '#1c2433', tie: '#d92b2b', bottom: 'pants', bottomColor: '#1c2433', shoes: '#111', seed: 21 },
+    at: (d, g) => S(g, 'ceo', 'ceo', PI / 2),
+    phases: ALL,
+    dialog: () => 'suminsky',
+  },
+  {
+    id: 'renan',
+    spec: { person: true, height: 1.76, skin: '#f2cfb4', hair: { style: 'spiky', color: '#e6c768' }, acne: true, brow: '#c9a24c', eye: '#4a7fb5', top: 'tee', topColor: '#ff7b00', bottom: 'shorts', bottomColor: '#1d3557', chain: '#d4af37', seed: 33, smile: 1 },
+    at: (d, g) => (g.clock?.hour >= 21.5 ? S(g, 'boate', 'renan', PI / 2) : { x: 6, z: 46, h: -PI / 2, pose: 'talk' }),
+    phases: ALL,
+    dialog: () => 'renan',
+  },
+  {
+    id: 'giovani',
+    spec: { person: true, height: 1.8, skin: '#e0b394', hair: { style: 'medium', color: '#141414' }, beard: 'full', beardColor: '#141414', top: 'jersey', topColor: '#1f4e9c', top2: '#f4f4f4', bottom: 'pants', bottomColor: '#222', seed: 41 },
+    at: () => ({ x: -55, z: 128.5, h: PI / 2 }),
+    phases: [5, 6],
+    dialog: () => 'giovani',
+  },
+  {
+    id: 'derick',
+    spec: { person: true, height: 1.52, skin: '#f3d0b6', hair: { style: 'buzz', color: '#161616' }, ears: 'goblin', nose: 1.35, eye: '#3a2a1a', top: 'apron', topColor: '#5a3a26', bottom: 'shorts', bottomColor: '#2b2b2b', seed: 51, smile: 1.2, browTilt: 1 },
+    at: (d, g) => S(g, 'brownies', 'derick', PI / 2),
+    phases: ALL,
+    dialog: () => 'derick',
+  },
+  {
+    id: 'sesso',
+    spec: { person: true, height: 1.84, build: 'slim', skin: '#f6dccb', hair: { style: 'short', color: '#8a6a4a' }, top: 'tee', topColor: '#7d8597', bottom: 'shorts', bottomColor: '#2b2d42', seed: 61, headK: 0.95 },
+    at: () => ({ x: -2.2, z: -178, h: PI / 2 }),
+    phases: [6],
+    dialog: () => 'sesso',
+  },
+  {
+    id: 'caletti',
+    spec: { person: true, height: 1.74, skin: '#b57a52', hair: { style: 'emo', color: '#121212', tips: '#d90429' }, top: 'tee', topColor: '#111', bottom: 'pants', bottomColor: '#1b1b1b', chain: '#c0c0c0', eye: '#3a2a1a', seed: 71, smile: -0.3 },
+    at: () => ({ x: -3.5, z: 140 + 12, h: PI / 2, pose: 'phone' }),
+    phases: [4, 5, 6],
+    dialog: () => 'caletti',
+  },
+  {
+    id: 'cesar',
+    spec: { person: true, height: 1.76, skin: '#f0c8ac', hair: { style: 'short', color: '#c9bfa5' }, glasses: 'reading', wrinkles: true, beard: 'mustache', beardColor: '#bfb59a', eye: '#4a7fb5', top: 'polo', topColor: '#ffd23f', bottom: 'pants', bottomColor: '#3d405b', seed: 81 },
+    at: () => ({ x: -3.6, z: -172, h: PI / 2 }),
+    phases: [4, 5, 6],
+    dialog: () => 'cesar',
+  },
+  {
+    id: 'alisson',
+    spec: { person: true, height: 1.75, build: 'heavy', skin: '#9a6440', hair: { style: 'bald', color: '#000' }, top: 'tee', topColor: '#ffd23f', bottom: 'shorts', bottomColor: '#1d3557', seed: 91 },
+    at: (d) => (d >= 6 ? { x: -2.4, z: -175.5, h: PI / 2 } : { x: -3.2, z: -174.6, h: PI / 2, pose: 'talk' }),
+    phases: [4, 5, 6],
+    dialog: () => 'alisson',
+  },
+  {
+    id: 'felipe',
+    spec: { person: true, height: 1.8, build: 'xheavy', skin: '#efc5a5', hair: { style: 'manbun', color: '#6b4426' }, beard: 'stubble', top: 'tank', topColor: '#ffb703', bottom: 'shorts', bottomColor: '#111', seed: 101, smile: 1 },
+    at: (d, g) => S(g, 'academia', 'felipe', PI / 2),
+    phases: ALL,
+    dialog: () => 'felipe',
+  },
+  {
+    id: 'pereira',
+    spec: { person: true, height: 1.76, build: 'muscle', skin: '#a8704a', hair: { style: 'buzz', color: '#111' }, top: 'tank', topColor: '#d62828', bottom: 'shorts', bottomColor: '#003049', barefoot: true, seed: 111, prop: 'megaphone' },
+    at: () => ({ x: 70, z: -20, h: PI / 2 }),
+    phases: [3, 4, 5, 6],
+    dialog: () => 'pereira',
+  },
+  {
+    id: 'luiz',
+    spec: { person: true, height: 1.74, build: 'xheavy', skin: '#f1cbb0', hair: { style: 'short', color: '#3a2618' }, glasses: 'sun', beard: 'stubble', top: 'tank', topColor: '#111', bottom: 'pants', bottomColor: '#2f4a78', lenco: '#c1121f', seed: 121 },
+    at: () => ({ x: -1.5, z: 58, h: PI / 2, pose: 'guitar' }),
+    phases: [3, 4, 5, 6],
+    dialog: () => 'luiz',
+  },
+  {
+    id: 'tonho',
+    spec: { person: true, height: 1.7, build: 'heavy', skin: '#e3b896', hair: { style: 'short', color: '#2a1d15' }, beard: 'mustache', top: 'apron', topColor: '#f4f1de', bottom: 'pants', bottomColor: '#333', seed: 131 },
+    at: (d, g) => S(g, 'forno', 'dono', PI / 2),
+    phases: ALL,
+    dialog: () => 'tonho',
+  },
+  {
+    id: 'leandro',
+    spec: { person: true, height: 1.78, skin: '#f2d2bc', hair: { style: 'bowl', color: '#111' }, chin: 'big', jaw: 0.25, top: 'polo', topColor: '#4361ee', bottom: 'pants', bottomColor: '#222', seed: 141, smile: 0 },
+    at: (d, g) => S(g, 'devs', 'leandro', PI, { pose: 'sit', seat: 0.48 }),
+    phases: ALL,
+    dialog: () => 'leandro',
+  },
+  {
+    id: 'lucas',
+    spec: { person: true, height: 1.75, skin: '#f1cdb4', hair: { style: 'short', color: '#121212' }, eye: '#2f8f4f', top: 'hoodie', topColor: '#2b2d42', bottom: 'pants', bottomColor: '#14213d', seed: 151, browTilt: 1.5, smile: -0.6 },
+    at: (d, g) => S(g, 'devs', 'lucas', PI, { pose: 'sit', seat: 0.48 }),
+    phases: ALL,
+    dialog: () => 'lucas',
+  },
+  {
+    id: 'rabelinni',
+    spec: { person: true, height: 1.86, build: 'heavy', skin: '#e3b190', hair: { style: 'buzz', color: '#1b1b1b' }, beard: 'stubble', cap: { color: '#e63946', back: true }, chain: '#d4af37', top: 'rapper', topColor: '#111', bottom: 'pants', bottomColor: '#3a3a3a', shoes: '#f4f4f4', seed: 161, browTilt: 1 },
+    at: (d, g) => S(g, 'devs', 'rabelinni', PI, { pose: 'sit', seat: 0.48 }),
+    phases: ALL,
+    dialog: () => 'rabelinni',
+  },
+  {
+    id: 'iston',
+    spec: { person: true, height: 1.72, skin: '#8a5636', hair: { style: 'buzz', color: '#111' }, beard: 'full', beardColor: '#111', top: 'apron', topColor: '#22303a', bottom: 'pants', bottomColor: '#111', seed: 171 },
+    at: (d, g) => S(g, 'barbearia', 'barber', PI / 2),
+    phases: ALL,
+    dialog: () => 'iston',
+  },
+  {
+    id: 'morcego',
+    spec: { person: true, height: 1.82, build: 'slim', skin: '#e6d9cf', hair: { style: 'long', color: '#111' }, top: 'suit', topColor: '#1a1014', tie: '#9b1b30', bottom: 'pants', bottomColor: '#111', seed: 181, sleepy: true, smile: -0.2 },
+    at: (d, g) => S(g, 'medo', 'dono', PI / 2),
+    phases: ALL,
+    dialog: () => 'morcego',
+  },
+  {
+    id: 'luana',
+    spec: { person: true, female: true, height: 1.66, skin: '#c68863', hair: { style: 'long', color: '#2a1d15' }, top: 'dress', topColor: '#ff5d8f', bottom: 'shorts', bottomColor: '#ff5d8f', seed: 191, lips: '#c2185b' },
+    at: (d, g) => (g.clock?.hour >= 21.5 ? S(g, 'boate', 'girls', -PI / 2, { i: 0 }) : { x: 30, z: 6, h: PI, pose: 'idle' }),
+    phases: ALL,
+    dialog: () => 'mulher',
+  },
+  {
+    id: 'duda',
+    spec: { person: true, female: true, height: 1.62, skin: '#f3d1bb', hair: { style: 'ponytail', color: '#d9b46a' }, top: 'tank', topColor: '#9b5de5', bottom: 'shorts', bottomColor: '#f1faee', glasses: 'sun', seed: 201, lips: '#e5989b' },
+    at: (d, g) => (g.clock?.hour >= 21.5 ? S(g, 'boate', 'girls', PI, { i: 1 }) : { x: 18, z: -70, h: PI / 2, pose: 'idle' }),
+    phases: ALL,
+    dialog: () => 'mulher',
+  },
+  {
+    id: 'manu',
+    spec: { person: true, female: true, height: 1.7, skin: '#6f4a33', hair: { style: 'bun', color: '#1b1b1b' }, top: 'tank', topColor: '#00bbf9', bottom: 'shorts', bottomColor: '#264653', seed: 211, lips: '#9d0208' },
+    at: (d, g) => (g.clock?.hour >= 21.5 ? S(g, 'boate', 'girls', 0, { i: 2 }) : { x: 24, z: 108, h: PI / 2, pose: 'idle' }),
+    phases: ALL,
+    dialog: () => 'mulher',
+  },
+  {
+    id: 'kelly',
+    spec: { person: true, female: true, height: 1.68, skin: '#e9b892', hair: { style: 'long', color: '#a0522d' }, top: 'dress', topColor: '#e63946', bottom: 'shorts', bottomColor: '#e63946', glasses: 'sun', seed: 221, lips: '#d00000' },
+    at: () => ({ x: 0, z: 0, h: 0 }),
+    phases: [],
+  },
+  {
+    id: 'ricardao',
+    spec: { person: true, height: 1.92, build: 'muscle', skin: '#c98b62', hair: { style: 'short', color: '#2a1d15' }, beard: 'mustache', top: 'tank', topColor: '#fff', bottom: 'shorts', bottomColor: '#e76f51', chain: '#d4af37', seed: 231, smile: 1 },
+    at: () => ({ x: 0, z: 0, h: 0 }),
+    phases: [],
+  },
+  {
+    id: 'seguranca',
+    spec: { person: true, height: 1.9, build: 'muscle', skin: '#7a4b30', hair: { style: 'bald' }, glasses: 'sun', top: 'suit', topColor: '#111', tie: '#111', bottom: 'pants', bottomColor: '#111', seed: 241 },
+    at: () => ({ x: 0, z: 0, h: 0 }),
+    phases: [],
+  },
+  {
+    id: 'recep',
+    spec: { person: true, female: true, height: 1.66, skin: '#f1cdb4', hair: { style: 'bun', color: '#6b4a2b' }, top: 'suit', topColor: '#2f4f4f', tie: '#2fbf71', bottom: 'pants', bottomColor: '#222', seed: 251 },
+    at: (d, g) => S(g, 'lobby', 'recep', PI / 2),
+    phases: ALL,
+    dialog: () => 'recep',
+  },
+];
+
+export const ERIK_SPEC = { person: true, height: 1.74, skin: '#f0c8a8', hair: { style: 'short', color: '#5a3b24' }, eye: '#5b3a22', top: 'tee', topColor: '#2a9d8f', bottom: 'shorts', bottomColor: '#cdb79e', shoes: '#f4f4f4', seed: 301, smile: 1.4, beard: 'stubble' };

@@ -479,6 +479,140 @@ export function animateRig(j, dt, o) {
     T.rShX = -1.1;
     T.lEl = -0.5;
     T.rEl = -0.5;
+  } else if (pose === 'punch' || pose === 'punchL') {
+    // soco: o braço dispara e volta (o.punchT 0..1)
+    const k = Math.sin(Math.min(1, o.punchT ?? (t * 3) % 1) * Math.PI);
+    const R = pose === 'punch';
+    T[R ? 'rShX' : 'lShX'] = -1.55 * k - 0.4;
+    T[R ? 'rEl' : 'lEl'] = -1.6 * (1 - k) - 0.1;
+    T[R ? 'lShX' : 'rShX'] = -0.9;
+    T[R ? 'lEl' : 'rEl'] = -2.0;
+    T.torsoY = (R ? -0.45 : 0.45) * k;
+    T.torsoX = 0.12;
+    T.lHip = -0.25;
+    T.rKnee = 0.3;
+    rate = 30;
+  } else if (pose === 'kick') {
+    T.rHip = -1.4;
+    T.rKnee = 0.2;
+    T.lKnee = 0.25;
+    T.torsoX = -0.25;
+    T.lShX = -0.8;
+    T.rShX = 0.4;
+    rate = 25;
+  } else if (pose === 'guard') {
+    T.lShX = -1.0;
+    T.rShX = -0.9;
+    T.lEl = -2.1;
+    T.rEl = -2.2;
+    T.lShZ = 0.2;
+    T.rShZ = -0.2;
+    T.torsoX = 0.12;
+    T.lKnee = 0.25;
+    T.rKnee = 0.25;
+    T.lHip = -0.25;
+    T.rHip = 0.1;
+    T.pelvisY = -0.03 + Math.sin(t * 6) * 0.012;
+    T.torsoY = Math.sin(t * 3) * 0.1;
+  } else if (pose === 'hit') {
+    T.torsoX = -0.45;
+    T.headX = -0.4;
+    T.lShZ = 0.9;
+    T.rShZ = -0.9;
+    T.lEl = -0.5;
+    T.rEl = -0.5;
+    T.lKnee = 0.3;
+    rate = 22;
+  } else if (pose === 'knock') {
+    T.bodyX = -Math.PI / 2 + 0.05;
+    T.lift = 0.12;
+    T.lShZ = 1.6;
+    T.rShZ = -1.2;
+    T.headY = 0.6;
+    T.lKnee = 0.6;
+    T.rHip = -0.3;
+    rate = 9;
+  } else if (pose === 'scared') {
+    T.lShX = -1.3;
+    T.rShX = -1.3;
+    T.lEl = -2.3;
+    T.rEl = -2.3;
+    T.lShZ = 0.4;
+    T.rShZ = -0.4;
+    T.torsoX = 0.3;
+    T.headX = 0.3;
+    T.lKnee = 0.5 + Math.abs(Math.sin(t * 30)) * 0.06;
+    T.rKnee = 0.5;
+    T.pelvisY = -0.06;
+    T.bodyZ = Math.sin(t * 40) * 0.02;
+  } else if (pose === 'swim') {
+    const ph = t * 4;
+    T.bodyX = -1.25;
+    T.lift = -0.35;
+    T.lShX = -Math.PI + Math.sin(ph) * 1.6;
+    T.rShX = -Math.PI + Math.sin(ph + Math.PI) * 1.6;
+    T.lHip = Math.sin(ph * 2) * 0.35;
+    T.rHip = -Math.sin(ph * 2) * 0.35;
+    T.headX = -0.9;
+    rate = 14;
+  } else if (pose === 'lift') {
+    const k = (Math.sin(t * 3.2) + 1) / 2;
+    T.lShZ = 1.5 - k * 1.3;
+    T.rShZ = -1.5 + k * 1.3;
+    T.lShX = -0.2;
+    T.rShX = -0.2;
+    T.lEl = -1.9 + k * 1.6;
+    T.rEl = -1.9 + k * 1.6;
+    T.lKnee = 0.2;
+    T.rKnee = 0.2;
+    T.headX = -0.1;
+  } else if (pose === 'pushup') {
+    const k = (Math.sin(t * 4) + 1) / 2;
+    T.bodyX = 1.32;
+    T.lift = 0.12 + k * 0.12;
+    T.lShX = -1.5;
+    T.rShX = -1.5;
+    T.lEl = -0.2 - (1 - k) * 1.2;
+    T.rEl = -0.2 - (1 - k) * 1.2;
+    T.headX = -0.6;
+  } else if (pose === 'guitar') {
+    T.lShX = -0.9;
+    T.lShZ = 0.7;
+    T.lEl = -1.6;
+    T.rShX = -0.5;
+    T.rEl = -1.2 + Math.sin(t * 16) * 0.25;
+    T.headX = 0.25 + Math.sin(t * 4) * 0.1;
+    T.torsoZ = Math.sin(t * 2) * 0.08;
+    T.lKnee = Math.abs(Math.sin(t * 4)) * 0.2;
+  } else if (pose === 'aim') {
+    T.rShX = -1.55;
+    T.lShX = -1.45;
+    T.lShZ = -0.35;
+    T.rEl = -0.05;
+    T.lEl = -0.35;
+    T.torsoY = 0.2;
+    T.headY = -0.15;
+  } else if (pose === 'phone') {
+    T.rShX = -0.6;
+    T.rEl = -1.9;
+    T.rShZ = -0.2;
+    T.headX = 0.35;
+  } else if (pose === 'carry') {
+    T.lShX = -0.7;
+    T.rShX = -0.7;
+    T.lEl = -1.5;
+    T.rEl = -1.5;
+    T.lShZ = -0.25;
+    T.rShZ = 0.25;
+    T.headX = 0.2;
+  } else if (pose === 'kneel') {
+    T.lHip = -1.6;
+    T.lKnee = 1.6;
+    T.rHip = -0.2;
+    T.rKnee = 1.9;
+    T.pelvisY = -0.38;
+    T.torsoX = 0.3;
+    T.headX = 0.3;
   } else {
     // idle: respiração e olhar
     T.torsoX = Math.sin(t * 1.8) * 0.02;
@@ -511,6 +645,12 @@ export function animateRig(j, dt, o) {
   j.body.position.y = C.lift;
   j.body.rotation.x = C.bodyX;
   j.body.rotation.z = C.bodyZ;
+  if (j.person && j.eyes) {
+    j.blinkT = (j.blinkT ?? 2 + Math.random() * 3) - dt;
+    const b = j.blinkT < 0.12 && j.blinkT > 0 ? 0.1 : 1;
+    if (j.blinkT < 0) j.blinkT = 2 + Math.random() * 4;
+    for (const e of j.eyes) e.scale.y = b;
+  }
   if (j.mouth) {
     const open = o.mouth ?? 0;
     j.mouth.scale.y = 0.15 + open * (0.6 + 0.4 * Math.abs(Math.sin(t * 14)));

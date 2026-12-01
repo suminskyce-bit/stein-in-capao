@@ -1,17 +1,21 @@
-import { SPOTS, STALLS, LANDMARKS, GATES } from '../world/layout.js';
+import { SPOTS, STALLS, LANDMARKS, GATES, PLACES, X } from '../world/layout.js';
 
-// As cinco fases: objetivos orientados a eventos (fáceis de testar e de manter).
-// Tipos: event (conta ocorrências), distinct (conta ids diferentes), accum (soma tempo),
-// stat (valor de atributo), cond (condição verificada continuamente).
+// Os 6 dias de Stein em Capão (cada "fase" é um dia que começa às 08:00 e vai até as 02:00).
+// Tipos de objetivo: event (conta ocorrências), distinct (ids diferentes), accum (soma tempo),
+// stat (valor de atributo), cond (condição contínua). Os passos de história usam o evento 'story'.
 
 const npcPos = (id) => (g) => g.npcs?.posOf(id);
+const door = (id) => () => ({ x: X.bldg + 1.2, z: PLACES[id].door });
+const story = (id) => ({ type: 'event', event: 'story', match: (p) => p.id === id });
+export const BUS_STOP = { x: -36.6, z: -12 };
+export const FINAL_DAY = 6;
 
 export const PHASES = [
   {
     n: 1,
     title: 'Chegada em Capão',
     subtitle: 'Estacionar, descer do HB20 e mostrar pra orla quem chegou.',
-    hour: '10:00',
+    hour: '08:00',
     sequential: true,
     objectives: [
       { id: 'entrar', text: 'Entre no HB20 [E] — o flanelinha Juca está chamando', type: 'cond', check: (g) => g.player.inCar, marker: (g) => g.car.doorPoint(0.6) },
@@ -22,6 +26,7 @@ export const PHASES = [
       { id: 'letreiro', text: 'Caminhe pelo calçadão até o letreiro CAPÃO DA CANOA', type: 'event', event: 'zone', match: (p) => p.id === 'letreiro', marker: () => ({ x: 8, z: 0 }) },
       { id: 'valdir', text: 'Converse com Seu Valdir do Coco [E]', type: 'event', event: 'talk', match: (p) => p.npc === 'valdir', marker: npcPos('valdir') },
       { id: 'sombra', text: 'Fuja do sol: fique na sombra ({p}/{t}s)', type: 'accum', event: 'shade', field: 'dt', target: 4, marker: () => ({ x: 11, z: 62 }) },
+      { id: 'show1', text: 'Faça o primeiro show: pare o HB20 num ponto ♪ e ligue o som', type: 'event', event: 'spot:done', marker: (g) => g.nextSpot() },
     ],
     outro: [
       ['stein', 'Capão da Canoa... pode avisar a imprensa. A lenda acaba de estacionar.'],
@@ -31,59 +36,82 @@ export const PHASES = [
   },
   {
     n: 2,
-    title: 'O Som da Beira-Mar',
-    subtitle: 'Faça a orla inteira saber que o Stein chegou. Mas cuidado com a Brigada.',
-    hour: '11:30',
+    title: 'O CEO da Concolores',
+    subtitle: 'O dono da maior empresa da cidade quer saber quem está movimentando Capão.',
+    hour: '08:00',
+    sequential: true,
     objectives: [
-      { id: 'spots', text: 'Faça show com o HB20 em 3 pontos estratégicos ♪ ({p}/{t})', type: 'distinct', event: 'spot:done', key: (p) => p.spot, target: 3, marker: (g) => g.nextSpot() },
-      { id: 'conversas', text: 'Converse com 3 pessoas diferentes ({p}/{t})', type: 'distinct', event: 'talk', key: (p) => p.npc, target: 3 },
-      { id: 'pop', text: 'Alcance 30 de popularidade ({p}/{t})', type: 'stat', stat: 'popularity', target: 30 },
+      { id: 'lobby', text: 'Vá até o prédio da CONCOLORES (faixas verde, vermelha e amarela) e entre [E]', ...story('lobby'), marker: door('concolores') },
+      { id: 'ceo', text: 'Pegue o elevador 🛗 até a sala do CEO', ...story('ceo'), marker: (g) => g.places.rooms.lobby.spots.elevator },
+      { id: 'papo', text: 'Converse com Eduardo Suminsky', ...story('papo'), marker: npcPos('suminsky') },
+      { id: 'whisky', text: 'O WHISKY FUGIU! Persiga o chihuahua por Capão e agarre ele [E]', ...story('whiskyCaught'), marker: (g) => (g.whisky.visible ? g.whisky.pos : null) },
+      { id: 'devolver', text: 'Leve o Whisky de volta pro Suminsky (sala do CEO)', ...story('whiskyReturned'), marker: (g) => (g.place ? g.places.rooms.lobby.spots.elevator : door('concolores')()) },
+      { id: 'shows', text: 'Faça show em mais 2 pontos ♪ — agora dá pra descer de carro na AREIA pelas rampas ({p}/{t})', type: 'event', event: 'spot:done', target: 2, marker: (g) => g.nextSpot() },
     ],
     outro: [
-      ['stein', 'Ouviu isso, Capão? Esse grave foi feito na Alemanha. Tá, foi montado em Gravataí. Mas o espírito é alemão.'],
+      ['stein', 'Primeiro dia de trabalho: achei um cachorro, conheci um CEO e tremi a orla inteira.'],
       ['neusa', 'Eu ouvi, querido. O prédio INTEIRO ouviu.'],
     ],
   },
   {
     n: 3,
     title: 'O Calor do Verão',
-    subtitle: 'Sol a pino. Um alemão de preto ao meio-dia. O que pode dar errado?',
-    hour: '13:30',
+    subtitle: 'Sol a pino, o Erik chegando e uma aposta que dá medo.',
+    hour: '08:00',
     objectives: [
+      { id: 'erik', text: 'Busque o Erik na parada de ônibus da Av. Paraguassú', ...story('erikJoined'), marker: () => BUS_STOP },
       { id: 'picoles', text: 'Entregue 3 picolés da Tia Cleusa antes que derretam ({p}/{t})', type: 'event', event: 'delivery', target: 3, marker: (g) => g.deliveryMarker() },
       { id: 'agua', text: 'Hidrate-se: beba 2 águas ou cocos ({p}/{t})', type: 'event', event: 'item', match: (p) => p.kind === 'water' || p.kind === 'coco', target: 2 },
-      { id: 'mar', text: 'Refresque os pés no mar', type: 'event', event: 'zone', match: (p) => p.id === 'sea', marker: () => ({ x: 74, z: 10 }) },
-      { id: 'descanso', text: 'Descanse sentado na sombra ({p}/{t}s)', type: 'accum', event: 'rest', field: 'dt', target: 10 },
-      { id: 'pop', text: 'Alcance 45 de popularidade ({p}/{t})', type: 'stat', stat: 'popularity', target: 45 },
+      { id: 'medo', text: 'A aposta: leve o Erik até a CASA DO MEDO (escape room)', ...story('escapeDone'), marker: (g) => (g.state.flags.erikJoined ? door('medo')() : null) },
     ],
     outro: [
       ['stein', 'Sobrevivi ao meio-dia de Capão. Os vikings ficariam orgulhosos.'],
-      ['ronaldao', 'Os vikings não usavam calça preta na praia, tchê.'],
+      ['erik', 'Os vikings entrariam na Casa do Medo, alemão.'],
     ],
   },
   {
     n: 4,
     title: 'A Hora da Conquista',
-    subtitle: 'Carisma, respeito e boas escolhas. A orla está observando.',
-    hour: '16:00',
+    subtitle: 'Carisma, respeito, amigos novos e muita gente precisando de ajuda.',
+    hour: '08:00',
     objectives: [
       { id: 'ronaldao', text: 'Conheça Ronaldão, o salva-vidas do Posto 9', type: 'event', event: 'talk', match: (p) => p.npc === 'ronaldao', marker: npcPos('ronaldao') },
       { id: 'turma', text: 'Converse com a turma: Bianca, Carol e Júlia ({p}/{t})', type: 'distinct', event: 'talk', key: (p) => p.npc, match: (p) => ['bianca', 'carol', 'julia'].includes(p.npc), target: 3, marker: (g) => g.nextTurma() },
       { id: 'desafios', text: 'Vença 2 desafios sociais ({p}/{t})', type: 'event', event: 'challenge', match: (p) => p.success, target: 2 },
+      { id: 'secundaria', text: 'Ajude alguém de Capão: complete 1 missão secundária ({p}/{t}) — veja 🗺️ no celular [P]', type: 'event', event: 'quest:done', target: 1 },
     ],
     outro: [
-      ['stein', 'O sol tá baixando. Hora de dar a volta que vai entrar pra história.'],
-      ['arlindo', 'No meu tempo a gente dava a volta de Fusca. Vai lá, guri. Quer dizer... vai lá, senhor.'],
+      ['stein', 'Hoje eu ajudei, dancei, saquei... Capão tá me conhecendo de verdade.'],
+      ['arlindo', 'No meu tempo a gente só ia na praia. Vai lá, guri. Quer dizer... vai lá, senhor.'],
     ],
   },
   {
     n: 5,
-    title: 'O Destino de Stein',
-    subtitle: 'A Volta Final na Beira-Mar. Tudo o que você fez até aqui conta.',
-    hour: '18:20',
+    title: 'A Camisa do Aimoré',
+    subtitle: 'Um serviço "discreto" do CEO e uma rixa antiga entre Giovani e Derick.',
+    hour: '08:00',
     sequential: true,
     objectives: [
-      { id: 'entrar', text: 'Entre no HB20 [E]', type: 'cond', check: (g) => g.player.inCar, marker: (g) => g.car.doorPoint(0.6) },
+      { id: 'camisa', text: 'Pegue a encomenda com o Suminsky na Concolores', ...story('camisa'), marker: door('concolores') },
+      { id: 'giovani', text: 'Entregue a camisa do Aimoré ao Giovani no BECO DA CONCOLORES', ...story('giovani'), marker: () => ({ x: -52, z: 127 }) },
+      { id: 'derick', text: 'Ouça a proposta do Derick na Jack Brownies', ...story('derick'), marker: door('brownies') },
+      { id: 'rixa', text: 'Resolva a rixa no beco: Giovani, Derick... ou os dois pra Brigada', ...story('gdDone'), marker: () => ({ x: -52, z: 127 }) },
+    ],
+    outro: [
+      ['stein', 'Camisa entregue, rixa resolvida. Capão tem mais novela que a TV.'],
+      ['erik', 'E amanhã é o último dia, alemão. Vai ser grande.'],
+    ],
+  },
+  {
+    n: 6,
+    title: 'O Último Dia',
+    subtitle: 'As escolhas voltam pra cobrar. Depois, a Volta Final e o destino de Stein.',
+    hour: '08:00',
+    sequential: true,
+    objectives: [
+      { id: 'caletti', text: 'O Caletti está em perigo! Vá até a orla norte, perto da Kombi do César', ...story('calettiFound'), marker: () => ({ x: -4, z: -174 }) },
+      { id: 'briga', text: 'A briga final: segure as pontas com o Erik', ...story('brigaFinal'), marker: () => ({ x: -2, z: -176 }) },
+      { id: 'entrar', text: 'Pôr do sol: entre no HB20 [E]', type: 'cond', check: (g) => g.player.inCar && g.state.flags.voltaFinal, marker: (g) => g.car.doorPoint(0.6) },
       { id: 'som', text: 'Ligue o som [Espaço] e deixe entre 4 e 7', type: 'cond', check: (g) => g.player.inCar && g.state.sound.on && g.state.sound.volume >= 4 && g.state.sound.volume <= 7 },
       { id: 'volta', text: 'A Volta Final: passe pelos 4 pontos de torcida ({p}/{t})', type: 'event', event: 'checkpoint', target: 4, marker: (g) => GATES[g.state.counters.checkpoints] || null },
       { id: 'honra', text: 'Estacione na Vaga de Honra (tapete vermelho)', type: 'event', event: 'car:parked', match: (p) => p.spot === 'honra', marker: () => STALLS.honra },

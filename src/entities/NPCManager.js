@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildNPC, animateRig, NPC_PALETTE } from './rig.js';
+import { buildPerson } from './people.js';
 import { NAMED, AMBIENT_TALK } from '../data/characters.js';
 import { LINES } from '../data/lines.js';
 import { soundRadius } from '../systems/SoundSystem.js';
@@ -34,7 +35,7 @@ export class NPCManager {
   }
 
   make(id, spec, extra = {}) {
-    const rig = buildNPC(spec);
+    const rig = spec.person ? buildPerson(spec) : buildNPC(spec);
     const npc = {
       id, rig, group: rig.root, spec, x: 0, z: 0, heading: 0, speed: 0, behavior: 'static', pose: 'idle',
       home: { x: 0, z: 0, h: 0 }, tolerance: 6 + Math.random() * 3, taste: [Math.random(), Math.random(), Math.random()],
@@ -132,20 +133,25 @@ export class NPCManager {
     });
   }
 
-  /** Reposiciona todos para a fase. */
-  configure(phase) {
+  /** Reposiciona todos para o dia (finale = multidão da Volta Final). */
+  configure(phase, opts = {}) {
     this.gatherPoint = null;
     for (const n of this.list) {
       n.staged = false;
       n.gather = null;
       n.reaction = 'none';
       n.poseOverride = null;
+      n.knockT = 0;
+      n.hitT = 0;
+      n.fleeT = 0;
+      n.lift = 0;
+      n.fighter = null;
       if (n.named) {
         const active = n.def.phases.includes(phase);
         n.active = active;
         n.group.visible = active;
         if (!active) continue;
-        let at = n.def.at(phase);
+        let at = n.def.at(phase, this.game);
         if (at.umbrellaNear) {
           const [ux, uz] = at.umbrellaNear;
           let best = this.game.world.umbrellas[0];
@@ -183,7 +189,7 @@ export class NPCManager {
         n.home = { x: n.x, z: n.z, h: n.heading };
       }
     }
-    if (phase === 5) {
+    if (opts.finale) {
       // a orla inteira se junta para a Volta Final
       const crowd = this.list.filter((n) => n.ambient && ['walk', 'beach', 'chat', 'vendor'].includes(n.base.behavior));
       crowd.forEach((n, i) => {
@@ -202,6 +208,22 @@ export class NPCManager {
 
   get(id) {
     return this.byId.get(id);
+  }
+
+  /** Reposiciona alguns personagens nomeados (ex.: quando começa a festa às 22h). */
+  relocate(ids, day) {
+    for (const id of ids) {
+      const n = this.byId.get(id);
+      if (!n || n.staged || !n.def.phases.includes(day)) continue;
+      const at = n.def.at(day, this.game);
+      n.home = { x: at.x, z: at.z, h: at.h ?? 0, pose: at.pose || 'idle', seat: at.seat };
+      n.x = at.x;
+      n.z = at.z;
+      n.heading = at.h ?? 0;
+      n.pose = n.home.pose;
+      n.active = true;
+      this.sync(n);
+    }
   }
   posOf(id) {
     const n = this.byId.get(id);
@@ -277,7 +299,8 @@ export class NPCManager {
         n.group.traverse((o) => o.isMesh && (o.castShadow = castNow));
       }
       if (n.staged) {
-        animateRig(n.rig, dt, { pose: n.pose, beat, seat: n.stageSeat, speed: 0, mouth: n.talking ? 1 : 0 });
+        animateRig(n.rig, dt, { pose: n.pose, beat, seat: n.stageSeat, speed: n.speed || 0, mouth: n.talking ? 1 : 0, punchT: n.punchT, look: n.look });
+        if (n.punchT !== undefined) n.punchT = Math.min(1, n.punchT + dt * 3);
         this.sync(n);
         continue;
       }
@@ -336,6 +359,51 @@ export class NPCManager {
   behave(n, dt, beat, player) {
     let pose = 'idle';
     let moving = false;
+    // apanhou / foi atropelado: cai, levanta e sai correndo
+    if (n.knockT > 0 || n.hitT > 0 || n.fleeT > 0 || n.returning) {
+      if (n.knockT > 0) {
+        n.knockT -= dt;
+        pose = 'knock';
+        if (n.kv) {
+          n.x += n.kv.x * dt;
+          n.z += n.kv.z * dt;
+          n.kv.x *= Math.exp(-4 * dt);
+          n.kv.z *= Math.exp(-4 * dt);
+          n.lift = Math.max(0, (n.lift || 0) + (n.kvy || 0) * dt);
+          n.kvy = (n.kvy || 0) - 18 * dt;
+          if (n.lift <= 0) n.kvy = 0;
+        }
+        if (n.knockT <= 0) {
+          n.lift = 0;
+          n.fleeT = 5 + Math.random() * 2;
+          this.game.bubbles.say(n, this.picker.pick('flee', LINES.flee || ['SOCORRO!']), 2, 'bad');
+        }
+      } else if (n.hitT > 0) {
+        n.hitT -= dt;
+        pose = 'hit';
+      } else if (n.fleeT > 0) {
+        n.fleeT -= dt;
+        const dx = n.x - player.x;
+        const dz = n.z - player.z;
+        const d = Math.hypot(dx, dz) || 1;
+        moving = this.moveTo(n, n.x + (dx / d) * 4, n.z + (dz / d) * 4, 5.2, dt);
+        this.game.world.colliders.resolve(n, 0.3, 1, 1);
+        pose = 'run';
+        if (n.fleeT <= 0) n.returning = !n.route;
+      } else if (n.returning) {
+        moving = this.moveTo(n, n.home.x, n.home.z, 1.6, dt);
+        this.game.world.colliders.resolve(n, 0.3, 1, 1);
+        pose = moving ? 'walk' : 'idle';
+        if (!moving) {
+          n.returning = false;
+          n.heading = n.home.h;
+        }
+      }
+      n.pose = pose;
+      animateRig(n.rig, dt, { pose, speed: n.speed, beat });
+      this.sync(n);
+      return;
+    }
     const gp = this.gatherPoint;
     const dP = Math.hypot(n.x - player.x, n.z - player.z);
     const canGather = gp && ['walk', 'beach', 'jog', 'vendor', 'chat'].includes(n.behavior) && Math.hypot(n.x - gp.x, n.z - gp.z) < 55;

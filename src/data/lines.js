@@ -16,6 +16,11 @@ export const LINES = {
   valdir: ['Coco gelado!', 'Olha o coco, freguesia!', 'Bah, que calor!'],
   milho: ['Olha o milho verde!', 'Milho quentinho!'],
   cheer: ['Uhuuul!', 'É o Stein!', 'Vai, alemão!', 'Lenda!', 'Bah!'],
+  flee: ['SOCORRO! O ALEMÃO TÁ LOUCO!', 'Chama a Brigada!', 'Sai fora, baixinho!', 'Ai minha costela!', 'Vou postar isso no grupo do condomínio!', 'Ô loco, meu!'],
+  punched: ['Ai! Tá maluco?', 'Bah, que soco de criança!', 'Isso doeu, tchê!', 'Volta aqui, alemão!', 'Meu óculos!'],
+  runover: ['MEU DEUS, O HB20!', 'Tu não olha por onde anda?!', 'Ai, a minha bacia!', 'Isso foi um HB20?!'],
+  erik: ['Bah, Stein, vamo logo.', 'Tu é medroso demais, alemão.', 'Eu vi uma guria ali olhando pra mim. Pra mim.', 'Se eu ganhar a aposta tu paga o xis.', 'Capão é nosso, irmão.'],
+  whisky: ['Au! Au!', 'Grrr... au!', '*abana o rabo*', 'AUUUUU!', '*cheira tudo*'],
   steinIdle: ['Capão, eu cheguei.', 'Que vista. Que orla. Que eu.', 'Eu não sou baixo. Sou concentrado.', 'Alguém aí quer um autógrafo?'],
 };
 

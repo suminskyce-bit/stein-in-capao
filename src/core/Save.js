@@ -38,7 +38,7 @@ export class SaveManager {
       const raw = this.storage.getItem(RUN_KEY);
       if (!raw) return null;
       const data = JSON.parse(raw);
-      if (!data?.state || data.state.version !== 1) return null;
+      if (!data?.state || data.state.version !== 2) return null;
       return data;
     } catch {
       return null;

@@ -2,14 +2,18 @@ import { ACHIEVEMENTS } from '../data/achievements.js';
 import { ENDINGS } from '../data/endings.js';
 import { endingRequirements, ENDING_ORDER } from '../systems/Endings.js';
 import { soundControl } from '../systems/SoundSystem.js';
-import { TIMES } from '../world/Sky.js';
+import { ENDING_COUNT } from '../data/endings.js';
 
 const CONTROLS = [
-  ['W A S D', 'Andar / dirigir'],
+  ['W A S D', 'Andar / dirigir (dá pra descer na areia pelas rampas)'],
   ['Shift', 'Correr'],
   ['Mouse', 'Girar a câmera (clique para travar o mouse)'],
-  ['E', 'Interagir / entrar e sair do HB20 / conversar'],
-  ['Espaço', 'Ação: ligar o som, fazer pose, minigames'],
+  ['E', 'Interagir / entrar e sair do carro / portas / conversar'],
+  ['Espaço', 'Ação: ligar o som, pose, minigames • na briga: ESQUIVA'],
+  ['F', 'Soco (briga de rua estilo GTA)'],
+  ['X', 'Especial "Acelera a velocidade e deixa no 2x" (1x por dia)'],
+  ['C', 'Trocar personagem: Stein ↔ Erik ↔ Whisky'],
+  ['P', 'Celular: mensagens, notícias, contatos, convites, missões'],
   ['R / Q', 'Aumentar / baixar o volume'],
   ['T', 'Trocar a música (Funk, Vanerão, Polca)'],
   ['H', 'Buzina do HB20'],
@@ -56,10 +60,10 @@ export class Menus {
         <div class="logo">STEIN<small>IN CAPÃO</small></div>
         <div class="tagline">Uma aventura de verão, decibéis e decisões questionáveis.</div>
         <div class="btns">
-          ${save ? `<button class="btn" id="m-cont">▶ Continuar — Fase ${save.state.phase}</button>` : ''}
+          ${save ? `<button class="btn" id="m-cont">▶ Continuar — Dia ${save.state.phase}</button>` : ''}
           <button class="btn ${save ? 'alt' : ''}" id="m-new">${save ? 'Novo jogo' : '▶ Jogar'}</button>
           <button class="btn ghost" id="m-ach">🏆 Conquistas (${g.achievements.count()}/${g.achievements.total()})</button>
-          <button class="btn ghost" id="m-jr">🎬 Finais (${ends}/7)</button>
+          <button class="btn ghost" id="m-jr">🎬 Finais (${ends}/${ENDING_COUNT})</button>
           <button class="btn ghost" id="m-ctl">🎮 Controles</button>
           <button class="btn ghost" id="m-set">⚙️ Configurações</button>
         </div>
@@ -89,14 +93,14 @@ export class Menus {
     this.open(
       `<div class="menu panel">
         <div class="logo" style="font-size:54px">PAUSA</div>
-        <div class="tagline">Fase ${g.state.phase}: ${g.phases.def?.title || ''}</div>
+        <div class="tagline">Dia ${g.state.phase} de 6: ${g.phases.def?.title || ''}</div>
         <div class="btns">
           <button class="btn" id="p-cont">▶ Continuar</button>
           <button class="btn ghost" id="p-ach">🏆 Conquistas</button>
           <button class="btn ghost" id="p-jr">📔 Diário e finais</button>
           <button class="btn ghost" id="p-ctl">🎮 Controles</button>
           <button class="btn ghost" id="p-set">⚙️ Configurações</button>
-          <button class="btn ghost" id="p-rst">↺ Reiniciar fase</button>
+          <button class="btn ghost" id="p-rst">↺ Reiniciar o dia</button>
           <button class="btn ghost" id="p-menu">⌂ Menu principal</button>
         </div>
       </div>`,
@@ -127,7 +131,10 @@ export class Menus {
           ['Interações', Object.keys(s.social.talked).length],
           ['Missões concluídas', s.counters.missions],
           ['Reclamações', s.sound.complaints],
-          ['Desmaios', s.sun.faints],
+          ['Insolações', `${s.sun.faints}/3`],
+          ['Dinheiro', 'R$ ' + Math.round(s.money)],
+          ['Físico / Força', `${Math.round(s.stats.physique)} / ${Math.round(s.stats.strength)}`],
+          ['Missões secundárias', (s.done || []).length],
         ]
       : [];
     const tiers = ['Iniciais', 'Intermediárias', 'Especiais', 'Bônus'];
@@ -169,11 +176,13 @@ export class Menus {
         <span>Bianca • Carol • Júlia</span><span>${Math.max(0, soc.bianca)} • ${Math.max(0, soc.carol)} • ${Math.max(0, soc.julia)} (precisa 2+ cada)</span>
         <span>Interações positivas</span><span>${soc.positive}</span>
         <span>Advertências da Brigada</span><span>${s.sound.warnings}/3</span>
-        <span>Desmaios no sol</span><span>${s.sun.faints}</span>
+        <span>Insolações</span><span>${s.sun.faints}/3 (3 = morte)</span>
+        <span>Rumo do verão</span><span>⭐ Fama ${s.path?.fama || 0} • 💪 Físico ${s.path?.fisico || 0} • ❤️ Amor ${s.path?.amor || 0}</span>
+        <span>Missões secundárias</span><span>${(s.done || []).join(', ') || '—'}</span>
       </div>`
       : '';
     this.open(
-      `<div class="panel card"><h2>📔 Diário do Stein</h2><div class="sub">Sete destinos possíveis. O final depende de tudo o que você fez nas cinco fases. Finais vistos: ${Object.keys(g.meta.endings).length}/7</div>
+      `<div class="panel card"><h2>📔 Diário do Stein</h2><div class="sub">${ENDING_COUNT} destinos possíveis. O final depende de tudo o que você fez nos seis dias: físico, dinheiro, popularidade, relacionamentos, missões e decisões. Finais vistos: ${Object.keys(g.meta.endings).length}/${ENDING_COUNT}</div>
       <div class="endings-grid">${cards}</div>${paths}
       <div class="row-btns"><button class="btn" id="j-back">Voltar</button></div></div>`,
     );
@@ -216,7 +225,7 @@ export class Menus {
   showPhaseIntro(def, onDone) {
     this.current = 'phaseIntro';
     this.open(
-      `<div class="phase-card"><div class="pn">FASE ${def.n} DE 5</div><div class="pt">${def.title}</div><div class="ps">${def.subtitle}</div><div class="ph">🕒 ${TIMES[def.n].label}</div></div>`,
+      `<div class="phase-card"><div class="pn">DIA ${def.n} DE 6</div><div class="pt">${def.title}</div><div class="ps">${def.subtitle}</div><div class="ph">🕒 08:00 → 02:00</div></div>`,
       'clear',
     );
     let done = false;
@@ -260,18 +269,18 @@ export class Menus {
     const runAch = [...g.achievements.runUnlocked].map((a) => ACHIEVEMENTS.find((x) => x.id === a)).filter(Boolean);
     this.open(
       `<div class="panel card">
-        <div class="en-num">FINAL ${e.n} DE 7</div>
+        <div class="en-num">FINAL ${e.n} DE ${ENDING_COUNT}</div>
         <div class="en-title" style="color:${e.color}">${e.title}</div>
         <div class="en-epi">“${e.epilogue}”</div>
         ${e.epilogue2 ? `<div class="en-epi2">${e.epilogue2}</div>` : ''}
         <div class="mini-stats">
           <span>⭐ Popularidade ${Math.round(s.stats.popularity)}</span><span>✨ Carisma ${Math.round(s.stats.charisma)}</span><span>🛡️ Respeito ${Math.round(s.stats.respect)}</span>
-          <span>📣 Reclamações ${s.sound.complaints}</span><span>🎚️ Controle do som ${Math.round(soundControl(s.sound) * 100)}%</span><span>🥵 Desmaios ${s.sun.faints}</span>
+          <span>📣 Reclamações ${s.sound.complaints}</span><span>💪 Físico ${Math.round(s.stats.physique)}</span><span>💸 R$ ${Math.round(s.money)}</span><span>🥵 Insolações ${s.sun.faints}/3</span>
         </div>
-        <div class="sub">Finais desbloqueados: ${seen}/7 • Conquistas: ${g.achievements.count()}/${g.achievements.total()}${runAch.length ? ' • Nesta partida: ' + runAch.map((a) => a.icon).join(' ') : ''}</div>
+        <div class="sub">Finais desbloqueados: ${seen}/${ENDING_COUNT} • Conquistas: ${g.achievements.count()}/${g.achievements.total()}${runAch.length ? ' • Nesta partida: ' + runAch.map((a) => a.icon).join(' ') : ''}</div>
         <div class="row-btns">
           <button class="btn" id="e-again">↺ Jogar de novo</button>
-          <button class="btn alt" id="e-p5">Tentar outro destino (Fase 5)</button>
+          <button class="btn alt" id="e-p5">Tentar outro destino (refazer o último dia salvo)</button>
           <button class="btn ghost" id="e-jr">📔 Ver todos os finais</button>
           <button class="btn ghost" id="e-menu">⌂ Menu</button>
         </div>
@@ -282,6 +291,28 @@ export class Menus {
     this.on('#e-p5', () => onAction('phase5'));
     this.on('#e-jr', () => this.showJournal(() => this.showEnding(id, onAction)));
     this.on('#e-menu', () => onAction('menu'));
+  }
+
+  /** Dia da Conquista: resumo do dia, atributos e a decisão que leva a um dos finais. */
+  showConquest(n, lines, s, dec, onPick) {
+    this.current = 'conquest';
+    const st = s.stats;
+    const chip = (t) => `<span class="chip">${t}</span>`;
+    this.open(
+      `<div class="panel card conquest" style="max-width:720px;text-align:center">
+        <div class="label">FIM DO DIA ${n} DE 6</div>
+        <h2 style="font-size:40px">🏆 DIA DA CONQUISTA</h2>
+        <div class="sub">${lines.join('<br>')}</div>
+        <div class="mini-stats" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:10px 0">
+          ${chip('⭐ Popularidade ' + Math.round(st.popularity))}${chip('✨ Carisma ' + Math.round(st.charisma))}${chip('🛡️ Respeito ' + Math.round(st.respect))}
+          ${chip('🏃 Físico ' + Math.round(st.physique))}${chip('💪 Força ' + Math.round(st.strength))}${chip('💸 R$ ' + Math.round(s.money))}${chip('🥵 Insolações ' + s.sun.faints + '/3')}
+        </div>
+        <h3 style="margin:14px 0 6px">${dec.q}</h3>
+        <div class="btns" style="width:100%">${dec.opts.map((o, i) => `<button class="btn ${i ? 'alt' : ''}" data-i="${i}">${o[0]}</button>`).join('')}</div>
+        <div class="sub" style="margin-top:8px">Depois da decisão, o celular abre: responda as mensagens antes de começar o próximo dia.</div>
+      </div>`,
+    );
+    this.el.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => onPick(dec.opts[+b.dataset.i])));
   }
 
   showChoice(title, text, options, onPick) {

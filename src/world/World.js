@@ -5,7 +5,7 @@ import { SkySystem } from './Sky.js';
 import { Sea } from './Sea.js';
 import { glyph } from './glyphs.js';
 import * as TX from './textures.js';
-import { X, Z, CROSS, CROSS_HALF, CROSS_ROAD_HALF, CROSS_WEST, PARK, SPOTS, STALLS, LANDMARKS, GATES, inCrossGap } from './layout.js';
+import { X, Z, CROSS, CROSS_HALF, CROSS_ROAD_HALF, CROSS_WEST, PARK, SPOTS, STALLS, LANDMARKS, GATES, inCrossGap, PLACES, ALLEYS, BEACH_RAMPS, RAMP_HALF, nearAlleyMouth, nearRamp } from './layout.js';
 import { addParkedCar, CAR_TYPES } from '../entities/cars.js';
 import { rng, clamp } from '../core/util.js';
 
@@ -189,10 +189,32 @@ export class World {
     sideSegs.push([z0, 420]);
     for (const [a, b] of sideSegs) {
       for (let z = a; z < b; z += 40) curb(X.side1, z, Math.min(b, z + 40), 'curb', 0.2, 0.14);
-      if (a > -230 && b < 230) this.colliders.addBox(X.side1 - 0.1, (a + b) / 2, 0.25, (b - a) / 2, 0, MASK.CAR, 'meiofio');
-      else this.colliders.addBox(X.side1 - 0.1, (Math.max(a, -230) + Math.min(b, 230)) / 2, 0.25, (Math.min(b, 230) - Math.max(a, -230)) / 2, 0, MASK.CAR, 'meiofio');
+      // meio-fio com aberturas nas bocas dos becos (o HB20 consegue entrar pra se esconder)
+      let pa = Math.max(a, -230);
+      const pb = Math.min(b, 230);
+      for (const al of [...ALLEYS].sort((p, q) => p.z0 - q.z0)) {
+        if (al.z1 < pa || al.z0 > pb) continue;
+        if (al.z0 - pa > 0.5) this.colliders.addBox(X.side1 - 0.1, (pa + al.z0) / 2, 0.25, (al.z0 - pa) / 2, 0, MASK.CAR, 'meiofio');
+        pa = al.z1;
+      }
+      if (pb - pa > 0.5) this.colliders.addBox(X.side1 - 0.1, (pa + pb) / 2, 0.25, (pb - pa) / 2, 0, MASK.CAR, 'meiofio');
     }
-    this.colliders.addBox(X.ciclo0 - 0.1, 0, 0.25, 230, 0, MASK.CAR, 'ciclovia');
+    // ciclovia bloqueia o carro, menos nas rampas de acesso à praia
+    {
+      let pa = -230;
+      for (const rz of [...BEACH_RAMPS].sort((p, q) => p - q)) {
+        this.colliders.addBox(X.ciclo0 - 0.1, (pa + rz - RAMP_HALF) / 2, 0.25, (rz - RAMP_HALF - pa) / 2, 0, MASK.CAR, 'ciclovia');
+        pa = rz + RAMP_HALF;
+      }
+      this.colliders.addBox(X.ciclo0 - 0.1, (pa + 230) / 2, 0.25, (230 - pa) / 2, 0, MASK.CAR, 'ciclovia');
+      // rampas de concreto até a areia
+      for (const rz of BEACH_RAMPS) {
+        this.plane('concrete', X.ciclo0 - 0.5, X.sand0 + 6, rz - RAMP_HALF, rz + RAMP_HALF, 0.024, 3, 3);
+        for (const s of [-1, 1]) mb.add('paintYellow', G.box, X.ciclo0 + 1, 0.05, rz + s * (RAMP_HALF + 0.1), 0, 0, 0, 0.6, 0.1, 0.2);
+      }
+      // o carro não entra no mar fundo
+      this.colliders.addBox(X.shore + 9, 0, 3, 700, 0, MASK.CAR, 'marCarro');
+    }
     for (const c of CROSS) {
       for (const s of [-1, 1]) this.colliders.addBox((CROSS_WEST + X.side1) / 2, c.z + s * (CROSS_ROAD_HALF + 0.15), (X.side1 - CROSS_WEST) / 2, 0.2, 0, MASK.CAR, 'meiofio');
     }
@@ -331,12 +353,22 @@ export class World {
       zs = c.z + CROSS_HALF;
     }
     blocks.push([zs, 420]);
+    const reserved = [...Object.values(PLACES).map((p) => [p.z0, p.z1]), ...ALLEYS.map((al) => [al.z0, al.z1])].sort((p, q) => p[0] - q[0]);
     const fillRow = (a, b) => {
       let z = a;
       while (z < b - 8) {
-        const wz = Math.min(b - z, 14 + r() * 12);
+        let wz = Math.min(b - z, 14 + r() * 12);
         if (wz < 8) break;
-        const zEnd = z + wz;
+        let zEnd = z + wz;
+        const hit = reserved.find(([ra, rb]) => z < rb + 1 && zEnd > ra - 1);
+        if (hit) {
+          if (hit[0] - 1 - z >= 8) zEnd = hit[0] - 1;
+          else {
+            z = hit[1] + 1;
+            continue;
+          }
+          wz = zEnd - z;
+        }
         const style = weights[Math.floor(r() * weights.length)];
         let floors = floorsFor(style);
         if (Math.abs(z) > 225) floors = Math.max(floors, 6);
@@ -423,7 +455,7 @@ export class World {
       mb.add('metal', G.box, (x + ax) / 2, 8.5, (z + az) / 2, 0, ry, 0, 2.2, 0.1, 0.1);
       mb.add('lampHead', G.box, ax + Math.cos(ry) * 0.2 * s, 8.4, az - Math.sin(ry) * 0.2 * s, 0, ry, 0, 0.7, 0.18, 0.32);
     }
-    this.colliders.addCircle(x, z, 0.18, MASK.PED, 'poste');
+    this.colliders.addCircle(x, z, 0.18, MASK.ALL, 'poste');
   }
 
   addPalm(mb, x, z, h = 5) {
@@ -450,7 +482,7 @@ export class World {
         mb.addMatrix(i % 2 ? 'leaf' : 'leaf2', g, m, tz);
       }
     }
-    this.colliders.addCircle(x, z, 0.25, MASK.PED, 'palmeira');
+    this.colliders.addCircle(x, z, 0.25, MASK.ALL, 'palmeira');
     this.shade.push({ type: 'circle', x: topX, z, r: 1.4, h });
   }
 
@@ -467,7 +499,7 @@ export class World {
       mb.add('pole', G.cyl, x, 4.75, z, 0, 0, 0, 0.3, 9.5, 0.3);
       mb.add('pole', G.box, x, 8.9, z, 0, 0, 0, 2.2, 0.14, 0.14);
       for (const ox of [-0.9, 0, 0.9]) mb.add('concreteDark', G.cyl6, x + ox, 9.1, z, 0, 0, 0, 0.08, 0.25, 0.08);
-      if (Math.abs(z) < 230) this.colliders.addCircle(x, z, 0.22, MASK.PED, 'poste');
+      if (Math.abs(z) < 230) this.colliders.addCircle(x, z, 0.22, MASK.ALL, 'poste');
       if (prev !== null) {
         for (const ox of [-0.9, 0, 0.9]) wires.push([x + ox, 9.2, prev, x + ox, 9.2, z]);
       }
@@ -492,28 +524,29 @@ export class World {
     lines.matrixAutoUpdate = false;
     this.scene.add(lines);
     // luminárias do gramado
-    for (let z = -400; z <= 400; z += 40) if (Math.abs(z) > 18) this.addLamp(mb, 7.5, z + 17, Math.PI, false);
+    for (let z = -400; z <= 400; z += 40) if (Math.abs(z) > 18 && !nearRamp(z + 17, 2)) this.addLamp(mb, 7.5, z + 17, Math.PI, false);
     // luminárias da calçada oeste
-    for (let z = -400; z <= 400; z += 36) if (!inCrossGap(z, 3)) this.addLamp(mb, X.side1 - 0.6, z, 0, false);
+    for (let z = -400; z <= 400; z += 36) if (!inCrossGap(z, 3) && !nearAlleyMouth(z, 2)) this.addLamp(mb, X.side1 - 0.6, z, 0, false);
     // palmeirinhas
     for (let z = -410; z <= 410; z += 26 + r() * 10) {
       if (Math.abs(z) < 18) continue;
-      this.addPalm(mb, X.calc1 + 1.2 + r() * 2, z, 3.5 + r() * 2.5);
-      if (r() < 0.5) this.addPalm(mb, 12 + r() * 8, z + 8, 3 + r() * 3);
+      if (!nearRamp(z, 2)) this.addPalm(mb, X.calc1 + 1.2 + r() * 2, z, 3.5 + r() * 2.5);
+      if (r() < 0.5 && !nearRamp(z + 8, 2)) this.addPalm(mb, 12 + r() * 8, z + 8, 3 + r() * 3);
     }
     // bancos e lixeiras do calçadão
     for (let z = -405; z <= 405; z += 31) {
       if (Math.abs(z) < 18) continue;
       const bz = z + 9;
+      if (nearRamp(bz, 2) || nearRamp(z - 5, 2)) continue;
       mb.add('benchBlue', G.box, X.calc1 - 1.2, 0.42, bz, 0, 0, 0, 0.55, 0.12, 1.9);
       mb.add('concrete', G.box, X.calc1 - 1.2, 0.2, bz - 0.7, 0, 0, 0, 0.45, 0.4, 0.15);
       mb.add('concrete', G.box, X.calc1 - 1.2, 0.2, bz + 0.7, 0, 0, 0, 0.45, 0.4, 0.15);
       if (Math.abs(bz) < 230) {
-        this.colliders.addBox(X.calc1 - 1.2, bz, 0.3, 0.95, 0, MASK.PED, 'banco');
+        this.colliders.addBox(X.calc1 - 1.2, bz, 0.3, 0.95, 0, MASK.ALL, 'banco');
         this.points.benches.push({ x: X.calc1 - 1.2, z: bz, seat: 0.48, heading: Math.PI / 2, shadeCheck: true });
       }
       mb.add(r() < 0.5 ? 'binBlue' : 'binRed', G.cyl, X.calc1 - 0.7, 0.45, z - 5, 0, 0, 0, 0.5, 0.9, 0.5);
-      if (Math.abs(z) < 230) this.colliders.addCircle(X.calc1 - 0.7, z - 5, 0.28, MASK.PED, 'lixeira');
+      if (Math.abs(z) < 230) this.colliders.addCircle(X.calc1 - 0.7, z - 5, 0.28, MASK.ALL, 'lixeira');
     }
   }
 
@@ -526,7 +559,7 @@ export class World {
     const roof = new THREE.ConeGeometry(4.6, 1.6, 4, 1);
     roof.rotateY(Math.PI / 4);
     mb.add('roofTile', roof, x, 3.6, z);
-    this.colliders.addBox(x, z, 2.3, 2.3, 0, MASK.PED, 'quiosque');
+    this.colliders.addBox(x, z, 2.3, 2.3, 0, MASK.ALL, 'quiosque');
     this.shade.push({ type: 'box', x, z, hw: 3.1, hd: 3.1, h: 2.9 });
     this.points.quiosques.push({ x, z, name, idx });
   }
@@ -539,7 +572,7 @@ export class World {
       [1.9, 3.8],
     ]) {
       mb.add('brick', G.box, x + ox, 1.4, z + oz, 0, 0, 0, 0.5, 2.8, 0.5);
-      this.colliders.addBox(x + ox, z + oz, 0.3, 0.3, 0, MASK.PED, 'pilar');
+      this.colliders.addBox(x + ox, z + oz, 0.3, 0.3, 0, MASK.ALL, 'pilar');
     }
     mb.add('wood', G.box, x, 3.0, z, 0, 0, 0, 5.2, 0.3, 9.2);
     mb.add('darkMetal', G.box, x, 3.2, z, 0, 0, 0, 5.4, 0.1, 9.4);
@@ -549,7 +582,7 @@ export class World {
     // bebedouro
     mb.add('metal', G.box, x - 1.3, 0.5, z + 3, 0, 0, 0, 0.4, 1.0, 0.4);
     mb.add('metal', G.box, x - 1.3, 1.02, z + 3, 0, 0, 0, 0.55, 0.06, 0.55);
-    this.colliders.addBox(x - 1.3, z + 3, 0.25, 0.25, 0, MASK.PED, 'bebedouro');
+    this.colliders.addBox(x - 1.3, z + 3, 0.25, 0.25, 0, MASK.ALL, 'bebedouro');
     this.shade.push({ type: 'box', x, z, hw: 2.6, hd: 4.6, h: 2.9 });
     this.points.benches.push({ x: x + 1.2, z, seat: 0.5, heading: -Math.PI / 2, abrigo: true });
     this.points.bebedouros.push({ x: x - 1.3, z: z + 3, id: 'beb' + z });
@@ -563,7 +596,7 @@ export class World {
       [1, 1],
     ]) {
       mb.add('white', G.box, x + ox, 1.2, z + oz, 0, 0, 0, 0.18, 2.4, 0.18);
-      this.colliders.addCircle(x + ox, z + oz, 0.18, MASK.PED, 'guarita');
+      this.colliders.addCircle(x + ox, z + oz, 0.18, MASK.ALL, 'guarita');
     }
     mb.add('guaritaRed', G.box, x, 2.75, z, 0, 0, 0, 2.6, 0.7, 2.6);
     mb.add('white', G.box, x, 3.6, z, 0, 0, 0, 2.6, 1.0, 2.6);
@@ -580,7 +613,7 @@ export class World {
     const pz = z - 2.4;
     mb.add('white', G.box, px, 0.7, pz, 0, 0, 0, 0.5, 1.4, 0.5);
     mb.add('yellow', G.box, px, 1.5, pz, 0, 0, 0, 0.6, 0.3, 0.6);
-    this.colliders.addBox(px, pz, 0.3, 0.3, 0, MASK.PED, 'protetor');
+    this.colliders.addBox(px, pz, 0.3, 0.3, 0, MASK.ALL, 'protetor');
     this.points.protetor.push({ x: px, z: pz, id: 'prot' + n });
   }
 
@@ -670,11 +703,11 @@ export class World {
     mb.add('metal', G.cyl, P.x + 1, 2.2, 13.5, 0, 0, 0.1, 0.14, 4.4, 0.14);
     const big = new THREE.ConeGeometry(2.4, 0.9, 12, 1, true);
     mb.add('umb0', big, P.x + 1.2, 4.5, 13.5, 0.15, 0, 0.2);
-    this.colliders.addCircle(P.x + 1, 13.5, 0.3, MASK.PED, 'escultura');
+    this.colliders.addCircle(P.x + 1, 13.5, 0.3, MASK.ALL, 'escultura');
     this.shade.push({ type: 'circle', x: P.x + 1.2, z: 13.5, r: 2.2, h: 4.2 });
     // totem colorido
     for (let i = 0; i < 5; i++) mb.add('trim' + i, G.box, -1, 0.5 + i * 0.6, -12.5, 0, 0.3, 0, 0.9, 0.6, 0.9);
-    this.colliders.addBox(-1, -12.5, 0.6, 0.6, 0.3, MASK.PED, 'totem');
+    this.colliders.addBox(-1, -12.5, 0.6, 0.6, 0.3, MASK.ALL, 'totem');
   }
 
   buildParkedCars(mb) {
@@ -694,7 +727,7 @@ export class World {
     }
     // paralelo na calçada oeste
     for (let z = -410; z < 410; z += 6.5) {
-      if (inCrossGap(z, 2) || r() > 0.5) continue;
+      if (inCrossGap(z, 2) || nearAlleyMouth(z, 4) || r() > 0.5) continue;
       const type = types[Math.floor(r() * types.length)];
       const t = CAR_TYPES[type];
       const color = this.mats.paintKeys[Math.floor(r() * this.mats.paintKeys.length)];
@@ -799,6 +832,34 @@ export class World {
     this.mats.lampHead.emissiveIntensity = night ? 1.2 : 0.05;
   }
 
+  /** Ciclo dia/noite contínuo (8h → 2h). finale = portais da Volta Final. */
+  setHour(h, { finale = false, force = false } = {}) {
+    this.sky.applyHour(h, force);
+    this.sea.setTime(this.sky);
+    this.gates.visible = finale;
+    this.carpet.visible = finale;
+    const n = this.sky.night;
+    this.mats.lampHead.emissiveIntensity = h >= 18.6 ? 0.6 + n * 1.6 : 0.05;
+    // janelas acesas de noite
+    for (const k of Object.keys(this.mats)) {
+      if (!k.startsWith('fac_') && !k.startsWith('gf')) continue;
+      const m = this.mats[k];
+      if (!m.emissiveMap) {
+        m.emissiveMap = m.map;
+        m.emissive = new THREE.Color('#ffd9a0');
+        m.needsUpdate = true;
+      }
+      m.emissiveIntensity = n * (k.startsWith('gf') ? 0.55 : 0.22);
+    }
+    if (!this.nightLight) {
+      // "luz de poste" que acompanha o jogador de noite (barata e convincente)
+      this.nightLight = new THREE.PointLight('#ffd7a1', 0, 34, 1.4);
+      this.nightLight.castShadow = false;
+      this.scene.add(this.nightLight);
+    }
+    this.nightLight.intensity = n * 55;
+  }
+
   // ----------------------------------------------------------- marcadores
   buildMarkers() {
     this.markerGroup = new THREE.Group();
@@ -901,6 +962,7 @@ export class World {
 
   update(dt, camera, focus) {
     this.t += dt;
+    if (this.nightLight && this.nightLight.intensity > 0) this.nightLight.position.set(focus.x - 2, 7, focus.z + 1);
     this.sea.update(this.t);
     this.sky.update(dt, camera, focus);
     const pulse = (Math.sin(this.t * 3) + 1) / 2;

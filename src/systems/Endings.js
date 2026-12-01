@@ -2,7 +2,55 @@ import { soundControl } from './SoundSystem.js';
 
 // Avaliação dos finais a partir do estado acumulado nas cinco fases (lógica pura).
 
-export const ENDING_ORDER = ['chorando', 'coracao', 'donjuan', 'decibeis', 'crianca', 'lenda', 'insolacao'];
+export const ENDING_ORDER = ['chorando', 'coracao', 'donjuan', 'decibeis', 'crianca', 'lenda', 'insolacao', 'vice', 'golpe', 'derrota', 'dedicado', 'fortuna', 'nocaute', 'casamento', 'garota', 'ricardao', 'pegadinha', 'preso'];
+
+const FEMALE = ['bianca', 'carol', 'julia', 'luana', 'duda', 'manu', 'kelly'];
+const ROMANCE = ['bianca', 'carol', 'julia', 'luana', 'duda', 'manu', 'ronaldao', 'renan', 'caletti', 'felipe', 'pereira', 'luiz', 'giovani'];
+
+/** O NPC com quem o Stein mais interagiu (homem ou mulher). */
+export function bestPartner(state) {
+  const rel = { ...(state.rel || {}) };
+  // a amizade antiga com o Ronaldão também conta
+  rel.ronaldao = (rel.ronaldao || 0) + (state.social?.ronaldao || 0) * 2;
+  for (const k of ['bianca', 'carol', 'julia']) rel[k] = (rel[k] || 0) + (state.social?.[k] || 0) * 2;
+  let best = null;
+  let bv = -99;
+  for (const k of ROMANCE) {
+    const v = rel[k] || 0;
+    if (v > bv) {
+      bv = v;
+      best = k;
+    }
+  }
+  return { id: best, value: bv, female: FEMALE.includes(best) };
+}
+
+/** Resultado do encontro no Ceboly. */
+export function romanceOutcome(state) {
+  const st = state.stats;
+  const f = state.flags;
+  const p = bestPartner(state);
+  if (f.steinLied && (state.rel?.erik || 0) < 9 && p.value < 9) return { id: 'pegadinha', partner: 'erik' };
+  if (p.value < 4 || st.charisma < 32) return { id: 'ricardao', partner: 'ricardao' };
+  if (p.value >= 9 && st.charisma >= 45) return { id: 'casamento', partner: p.id };
+  if (p.female) return { id: 'garota', partner: p.id };
+  if (p.value >= 6) return { id: 'casamento', partner: p.id };
+  return { id: 'ricardao', partner: 'ricardao' };
+}
+
+/** Quais caminhos do Dia da Conquista final estão liberados. */
+export function finalOptions(state) {
+  const st = state.stats;
+  const rel = state.rel || {};
+  return {
+    vice: st.respect >= 50 && (rel.suminsky || 0) >= 4,
+    golpe: true,
+    dedicado: st.physique >= 70,
+    fortuna: true,
+    amor: true,
+    lenda: true,
+  };
+}
 
 /** Requisitos legíveis (aparecem no Diário para o jogador entender o caminho). */
 export function endingRequirements(state, achievementsCount = 0) {
@@ -41,8 +89,19 @@ export function endingRequirements(state, achievementsCount = 0) {
       ['Desmaiar no sol', sun.faints >= 1],
       ['Pedir o picolé do palhacinho', !!f.kidChoice],
     ],
-    insolacao: [['Desmaiar de sol 3 vezes', sun.faints >= 3]],
+    insolacao: [['Pegar 3 insolações (morte)', sun.faints >= 3]],
     chorando: [['Não conquistar ninguém (o final padrão)', true]],
+    vice: [['Respeito ≥ 50', st.respect >= 50], ['Vínculo com o Suminsky ≥ 4', (state.rel?.suminsky || 0) >= 4], ['Escolher a Concolores no Dia da Conquista final', false]],
+    golpe: [['Comprar a arma de paintball do Renan no final', false], ['Vencer o confronto na sala do CEO', false]],
+    derrota: [['Perder o confronto na Concolores', false]],
+    dedicado: [['Condicionamento físico ≥ 70 (Academia do Felipe)', st.physique >= 70], ['Escolher a Academia no final', false]],
+    fortuna: [['Desafiar o Felipe no final', false], ['Vencer a luta (treine força!)', st.strength >= 40]],
+    nocaute: [['Perder a luta contra o Felipe', false]],
+    casamento: [['Vínculo 9+ com alguém de Capão', bestPartner(state).value >= 9], ['Carisma ≥ 45', st.charisma >= 45], ['Escolher o relacionamento no final', false]],
+    garota: [['Bom vínculo com uma das gurias', bestPartner(state).value >= 4 && bestPartner(state).female], ['Escolher o relacionamento no final', false]],
+    ricardao: [['Tentar o relacionamento sem vínculo (ou carisma baixo)', false]],
+    pegadinha: [['Mentir pro Erik sobre a Casa do Medo', !!f.steinLied], ['Tentar o relacionamento sem vínculo forte', false]],
+    preso: [['Ser preso sem R$ 50 pra fiança', false]],
   };
 }
 

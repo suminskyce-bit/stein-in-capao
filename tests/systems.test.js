@@ -43,27 +43,30 @@ describe('Conquistas', () => {
 describe('Fases', () => {
   const ctx = (state, extra = {}) => ({ state, player: { inCar: false }, car: { doorPoint: () => ({}), trunkPoint: () => ({}) }, npcs: { posOf: () => null }, phases: {}, ...extra });
 
-  it('são exatamente cinco, cada uma com objetivos', () => {
-    expect(PHASES).toHaveLength(5);
-    for (const p of PHASES) expect(p.objectives.length).toBeGreaterThanOrEqual(3);
+  it('são seis dias, cada um com objetivos', () => {
+    expect(PHASES).toHaveLength(6);
+    for (const p of PHASES) expect(p.objectives.length).toBeGreaterThanOrEqual(4);
   });
 
-  it('fase 2 conclui com shows, conversas e popularidade', () => {
+  it('dia 2: Concolores, Whisky e shows em sequência', () => {
     const bus = new EventBus();
     const state = createRunState();
     const pm = new PhaseManager(bus, () => ctx(state));
     let done = false;
     bus.on('phase:objectivesDone', () => (done = true));
     pm.start(2);
-    for (const spot of ['praca', 'coco', 'praca', 'volei']) bus.emit('spot:done', { spot });
-    for (const npc of ['valdir', 'juca', 'arlindo']) bus.emit('talk', { npc });
+    expect(pm.current().id).toBe('lobby');
+    bus.emit('story', { id: 'ceo' });
+    expect(pm.done.ceo).toBeFalsy();
+    for (const id of ['lobby', 'ceo', 'papo', 'whiskyCaught', 'whiskyReturned']) bus.emit('story', { id });
+    expect(pm.current().id).toBe('shows');
+    bus.emit('spot:done', { spot: 'praca' });
     expect(done).toBe(false);
-    state.stats.popularity = 31;
-    bus.emit('tick', {});
+    bus.emit('spot:done', { spot: 'coco' });
     expect(done).toBe(true);
   });
 
-  it('fase 1 é tutorial em sequência', () => {
+  it('dia 1 é tutorial em sequência e termina no primeiro show', () => {
     const bus = new EventBus();
     const state = createRunState();
     const c = ctx(state);
@@ -87,17 +90,24 @@ describe('Fases', () => {
     let done = false;
     bus.on('phase:objectivesDone', () => (done = true));
     for (let i = 0; i < 50; i++) bus.emit('shade', { dt: 0.1 });
+    expect(done).toBe(false);
+    bus.emit('spot:done', { spot: 'praca' });
     expect(done).toBe(true);
   });
 
-  it('fase 5 exige a Volta Final completa antes do destino', () => {
+  it('último dia exige a briga e a Volta Final completa antes do destino', () => {
     const bus = new EventBus();
     const state = createRunState();
     const c = ctx(state, { player: { inCar: true } });
     state.sound.on = true;
     state.sound.volume = 5;
     const pm = new PhaseManager(bus, () => c);
-    pm.start(5);
+    pm.start(6);
+    bus.emit('tick', {});
+    expect(pm.current().id).toBe('caletti');
+    bus.emit('story', { id: 'calettiFound' });
+    bus.emit('story', { id: 'brigaFinal' });
+    state.flags.voltaFinal = true;
     bus.emit('tick', {});
     bus.emit('tick', {});
     expect(pm.current().id).toBe('volta');

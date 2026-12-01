@@ -9,7 +9,8 @@ export class MobileControls {
       <div class="joy interactive"><i></i></div>
       <div class="tbtns interactive">
         <button class="tbtn" data-k="KeyQ">🔉</button><button class="tbtn" data-k="KeyR">🔊</button><button class="tbtn" data-k="KeyT">♪</button>
-        <button class="tbtn" data-hold="run">🏃</button><button class="tbtn main" data-k="Space">✦</button><button class="tbtn main" data-k="KeyE">E</button>
+        <button class="tbtn" data-k="KeyP">📱</button><button class="tbtn" data-k="KeyC">🔄</button><button class="tbtn" data-k="KeyX">⚡</button>
+        <button class="tbtn" data-hold="run">🏃</button><button class="tbtn main" data-k="KeyF">👊</button><button class="tbtn main" data-k="Space">✦</button><button class="tbtn main" data-k="KeyE">E</button>
       </div>
       <button class="tbtn tpause interactive" data-k="Escape">⏸</button>`;
     root.appendChild(this.el);

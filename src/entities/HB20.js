@@ -4,7 +4,7 @@ import { grilleTexture, plateTexture, signTexture } from '../world/textures.js';
 import { MASK } from '../world/Colliders.js';
 import { clamp, damp } from '../core/util.js';
 
-// HB20 azul-escuro modelado a partir das fotos: hatch compacto, faixa de LED vermelha
+// HB20 azul (2ª geração) — hatch compacto 3,94 m, faixa de LED vermelha
 // ligando as lanternas, para-choque traseiro cinza-escuro, grade larga escura,
 // faróis finos e rodas diamantadas de dois tons. Porta-malas abre com o "paredão" do Stein.
 
@@ -116,10 +116,11 @@ export class HB20 {
   }
 
   build() {
-    const paint = new THREE.MeshPhysicalMaterial({ color: '#1b2d57', metalness: 0.6, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.3 });
+    // azul metálico (Azul Sapphire) com verniz
+    const paint = new THREE.MeshPhysicalMaterial({ color: '#1f4fa8', metalness: 0.55, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.4 });
     const black = new THREE.MeshStandardMaterial({ color: '#111317', roughness: 0.45, metalness: 0.2 });
     const gray = new THREE.MeshStandardMaterial({ color: '#3d4148', roughness: 0.6 });
-    const glass = new THREE.MeshPhysicalMaterial({ color: '#0e151c', metalness: 0.35, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.6 });
+    const glass = new THREE.MeshPhysicalMaterial({ color: '#1a2630', metalness: 0.3, roughness: 0.05, clearcoat: 1, envMapIntensity: 1.6, transparent: true, opacity: 0.62 });
     const chrome = new THREE.MeshStandardMaterial({ color: '#d7dbe0', metalness: 1, roughness: 0.18 });
     this.headMat = new THREE.MeshStandardMaterial({ color: '#f2f6ff', emissive: '#dfe9ff', emissiveIntensity: 0.25, roughness: 0.15, metalness: 0.3 });
     this.tailMat = new THREE.MeshStandardMaterial({ color: '#b3121d', emissive: '#ff1428', emissiveIntensity: 0.35, roughness: 0.25 });
@@ -311,6 +312,70 @@ export class HB20 {
     label.rotation.y = Math.PI;
     box.add(label);
 
+    // interior visível pelo vidro: bancos, volante e painel
+    const seatM = new THREE.MeshStandardMaterial({ color: '#202226', roughness: 0.9 });
+    for (const [sx, sz] of [
+      [0.38, 0.05],
+      [-0.38, 0.05],
+    ]) {
+      const cush = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.52), seatM);
+      cush.position.set(sx, 0.62, sz);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.12), seatM);
+      back.position.set(sx, 0.95, sz - 0.3);
+      back.rotation.x = -0.18;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.1), seatM);
+      head.position.set(sx, 1.33, sz - 0.36);
+      chassis.add(cush, back, head);
+    }
+    const rear = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 0.14), seatM);
+    rear.position.set(0, 0.9, -0.95);
+    chassis.add(rear);
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.32), new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.7 }));
+    dash.position.set(0, 0.92, 0.78);
+    chassis.add(dash);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.13), new THREE.MeshBasicMaterial({ color: '#59b8ff' }));
+    screen.position.set(0, 1.02, 0.63);
+    screen.rotation.x = -0.25;
+    chassis.add(screen);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 8, 20), black);
+    wheel.position.set(0.38, 1.0, 0.55);
+    wheel.rotation.x = -0.45;
+    chassis.add(wheel);
+    // emblema oval cromado e "HB20" na tampa
+    const badge = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 6, 20), chrome);
+    badge.scale.set(1.5, 1, 1);
+    badge.position.set(0, 0.64, S.L / 2 + 0.06);
+    chassis.add(badge);
+    const hbTag = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.05), new THREE.MeshStandardMaterial({ map: signTexture('HB20', { bg: '#1f4fa8', fg: '#e8edf2', w: 256, h: 64, size: 44 }), metalness: 0.6 }));
+    hbTag.rotation.y = Math.PI;
+    hbTag.position.set(-0.42, 0.88, -2.03);
+    tg.add(hbTag);
+    this.hbParts = [...chassis.children];
+
+    // "skin" da Kombi do César (empréstimo de 2 dias)
+    const kg = (this.kombi = new THREE.Group());
+    const kw = new THREE.MeshStandardMaterial({ color: '#f4f2ec', roughness: 0.4 });
+    const kb = new THREE.MeshStandardMaterial({ color: '#2a7ab8', roughness: 0.4 });
+    const low = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.8, 4.2), kb);
+    low.position.y = 0.72;
+    const up = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.9, 4.1), kw);
+    up.position.y = 1.56;
+    const kwin = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.5), glass);
+    kwin.position.set(0, 1.66, 2.06);
+    const ksign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), new THREE.MeshStandardMaterial({ map: signTexture('DETERGENTES DO CÉSAR', { bg: '#ffd23f', fg: '#1d3557', w: 1024, h: 128, size: 64 }) }));
+    ksign.position.set(0.88, 1.56, 0);
+    ksign.rotation.y = Math.PI / 2;
+    const ksign2 = ksign.clone();
+    ksign2.position.x = -0.88;
+    ksign2.rotation.y = -Math.PI / 2;
+    const kspk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.5, 0.8), black);
+    kspk.position.set(0, 2.25, -1);
+    kg.add(low, up, kwin, ksign, ksign2, kspk);
+    kg.traverse((o) => o.isMesh && (o.castShadow = true));
+    kg.visible = false;
+    chassis.add(kg);
+    this.skin = 'hb20';
+
     // rodas (as dianteiras esterçam)
     this.wheels = [];
     this.steerPivots = [];
@@ -369,26 +434,39 @@ export class HB20 {
     this.beam.intensity = on ? 18 : 0;
   }
 
-  /** Física arcade de direção. */
-  drive(dt, input, colliders, dynamic = []) {
+  setSkin(skin) {
+    this.skin = skin;
+    const k = skin === 'kombi';
+    for (const p of this.hbParts || []) p.visible = !k && !this.custom;
+    if (this.kombi) this.kombi.visible = k;
+    if (this.custom) this.custom.visible = !k;
+  }
+
+  /** Física arcade de direção. surface: 'sand' | 'grass' | 'sea' | ... (areia é mais lenta e escorrega). */
+  drive(dt, input, colliders, dynamic = [], surface = 'road') {
     const ax = input.axis();
     this.throttle = ax.y;
     const steerIn = -ax.x;
-    const maxF = 15;
+    const soft = surface === 'sand' ? 0.62 : surface === 'grass' ? 0.8 : surface === 'sea' ? 0.3 : 1;
+    this.surface = surface;
+    const maxF = 15 * soft * (this.skin === 'kombi' ? 0.85 : 1);
     const maxR = -4.5;
+    if (this.speed > maxF) this.speed -= (this.speed - maxF) * Math.min(1, dt * 2.5);
     if (this.throttle > 0.05) {
       if (this.speed < -0.2) this.speed += 14 * dt;
-      else this.speed += 6.2 * this.throttle * (1 - this.speed / maxF) * dt;
+      else this.speed += 6.2 * soft * this.throttle * Math.max(0, 1 - this.speed / maxF) * dt;
     } else if (this.throttle < -0.05) {
       if (this.speed > 0.2) this.speed -= 14 * dt;
       else this.speed += 4 * this.throttle * dt;
     } else {
       this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (1.6 + Math.abs(this.speed) * 0.25) * dt);
     }
-    this.speed = clamp(this.speed, maxR, maxF);
+    this.speed = clamp(this.speed, maxR, Math.max(maxF, this.speed));
     const steerMax = 0.6 - Math.min(0.3, Math.abs(this.speed) * 0.018);
     this.steer = damp(this.steer, steerIn * steerMax, 6, dt);
-    this.heading += (this.speed / 2.53) * Math.tan(this.steer) * dt;
+    // na areia a traseira escorrega um pouco (deriva)
+    const slip = soft < 1 ? 1.18 : 1;
+    this.heading += (this.speed / 2.53) * Math.tan(this.steer) * dt * slip;
     const f = this.forward;
     this.pos.x += f.x * this.speed * dt;
     this.pos.z += f.z * this.speed * dt;
@@ -450,8 +528,9 @@ export class HB20 {
     for (const c of this.cones) c.scale.set(k, 1 + pulse * 0.6, k);
     this.ledMat.emissiveIntensity = stereoOn ? 0.6 + pulse * 2.5 : 0.05;
     this.ledMat.emissive.setHSL((performance.now() / 4000) % 1, 0.9, 0.55);
-    // carroceria treme no grave quando o som está alto
-    this.chassis.position.y = stereoOn ? pulse * 0.008 : 0;
+    // carroceria treme no grave quando o som está alto; suspensão balança na areia
+    const bump = this.surface === 'sand' || this.surface === 'grass' ? Math.sin(performance.now() / 70) * Math.min(1, Math.abs(this.speed) / 8) * 0.025 : 0;
+    this.chassis.position.y = (stereoOn ? pulse * 0.008 : 0) + bump;
   }
 }
 

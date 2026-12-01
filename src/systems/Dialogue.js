@@ -84,6 +84,7 @@ export class Dialogue {
     const c = this.choices?.[i];
     if (!c || c.locked) return;
     this.game.audio.sfx('click');
+    this.lastPick = c.raw.pick;
     this.apply(c.raw);
     if (c.raw.end || !c.raw.next) {
       if (c.raw.next) this.goto(c.raw.next);

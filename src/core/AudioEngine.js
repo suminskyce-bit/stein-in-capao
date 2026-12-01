@@ -447,6 +447,43 @@ export class AudioEngine {
       case 'phase':
         [60, 64, 67, 72, 76, 79].forEach((n, i) => tone('triangle', mtof(n), null, 0.16, 0.3, i * 0.08));
         break;
+      case 'punch':
+        noise(300, 'lowpass', 0.5, 0.12);
+        tone('sine', 140, 50, 0.35, 0.12);
+        break;
+      case 'scream':
+        noise(2500, 'bandpass', 0.6, 1.1, 0, 2);
+        tone('sawtooth', 900, 1700, 0.18, 0.7);
+        tone('sawtooth', 1250, 600, 0.14, 0.9, 0.25);
+        tone('square', 60, 30, 0.35, 0.8);
+        break;
+      case 'roar':
+        noise(180, 'lowpass', 0.8, 1.6, 0, 0.5);
+        tone('sawtooth', 70, 38, 0.45, 1.6);
+        tone('sawtooth', 110, 55, 0.3, 1.4, 0.1);
+        break;
+      case 'bark':
+        tone('square', 900, 500, 0.12, 0.09);
+        tone('square', 800, 420, 0.1, 0.08, 0.14);
+        break;
+      case 'shot':
+        noise(2000, 'highpass', 0.4, 0.08);
+        tone('square', 300, 80, 0.15, 0.1);
+        break;
+      case 'slowmo':
+        tone('sine', 220, 55, 0.25, 1.2);
+        noise(500, 'lowpass', 0.25, 1.0, 0, 0.5);
+        break;
+      case 'coin':
+        tone('square', 1320, null, 0.06, 0.07);
+        tone('square', 1760, null, 0.06, 0.12, 0.07);
+        break;
+      case 'heart':
+        [76, 79, 84].forEach((n, i) => tone('sine', mtof(n), null, 0.1, 0.3, i * 0.12));
+        break;
+      case 'whisper':
+        noise(3000, 'bandpass', 0.12, 1.4, 0, 3);
+        break;
       default:
         break;
     }

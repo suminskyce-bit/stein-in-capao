@@ -80,7 +80,7 @@ export class DialogUI {
     }
     if (input.hit('KeyE', 'Space', 'Enter')) this.press();
     if (!this.typing && this.choices.length) {
-      ['Digit1', 'Digit2', 'Digit3', 'Digit4'].forEach((k, i) => {
+      ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].forEach((k, i) => {
         if (input.hit(k, 'Numpad' + (i + 1))) this.onChoose?.(i);
       });
     }

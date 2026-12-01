@@ -137,11 +137,11 @@ export const DIALOGUES = {
       if (f.rgLost && !f.rgRecovered && f.metRonaldao) return 'rg';
       if (p < 3) return 'cedo';
       if (!f.metRonaldao) return 'intro';
-      if (p === 4 || p === 5) {
+      if (p >= 4) {
         if (!f.cuiaQuest && !f.cuiaReturned) return 'cuia';
         if (f.cuiaQuest && !f.cuiaFound) return 'cuiaBusca';
         if (f.cuiaFound && !f.cuiaReturned) return 'cuiaVolta';
-        if (p === 5 && g.state.social.ronaldao >= 3) return 'convite';
+        if (p >= 5 && g.state.social.ronaldao >= 3) return 'convite';
         return 'depois';
       }
       return 'depois';
@@ -218,7 +218,7 @@ export const DIALOGUES = {
   bianca: {
     start: (g) => {
       const f = F(g);
-      if (g.state.phase === 5) return 'p5';
+      if (g.state.flags.voltaFinal) return 'p5';
       if (f.biancaDone) return 'depois';
       if (f.biancaMet) return 'offer';
       return 'intro';
@@ -269,7 +269,7 @@ export const DIALOGUES = {
   carol: {
     start: (g) => {
       const f = F(g);
-      if (g.state.phase === 5) return 'p5';
+      if (g.state.flags.voltaFinal) return 'p5';
       if (f.carolDone) return 'depois';
       if (f.carolMet) return 'offer';
       return 'intro';
@@ -317,7 +317,7 @@ export const DIALOGUES = {
   julia: {
     start: (g) => {
       const f = F(g);
-      if (g.state.phase === 5) return 'p5';
+      if (g.state.flags.voltaFinal) return 'p5';
       if (f.juliaDone) return 'depois';
       if (f.juliaMet) return 'offer';
       return 'intro';

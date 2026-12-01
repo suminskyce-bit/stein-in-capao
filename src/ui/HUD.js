@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { TRACKS } from '../core/AudioEngine.js';
 import { SUN_LEVELS, sunLevel } from '../systems/SunSystem.js';
-import { X, CROSS, CROSS_HALF, CROSS_WEST, LANDMARKS, SPOTS } from '../world/layout.js';
-import { TIMES } from '../world/Sky.js';
+import { X, CROSS, CROSS_HALF, CROSS_WEST, LANDMARKS, SPOTS, PLACES, ALLEYS } from '../world/layout.js';
+import { fmtHour } from '../systems/Clock.js';
 
 const el = (tag, cls, html = '') => {
   const e = document.createElement(tag);
@@ -19,9 +19,19 @@ export class HUD {
     root.appendChild(this.root);
     this.root.innerHTML = `
       <div class="panel hud-phase">
-        <div class="ph-top"><span class="ph-tag">FASE 1/5</span><span class="ph-clock">10:00</span></div>
+        <div class="ph-top"><span class="ph-tag">DIA 1/6</span><span class="ph-clock">08:00</span></div>
         <div class="ph-title">Chegada em Capão</div>
         <div class="ph-objs"></div>
+        <div class="ph-quests"></div>
+      </div>
+      <div class="hud-top">
+        <span class="ht ht-money">💸 R$ 250</span>
+        <span class="ht ht-hp">❤️ 100</span>
+        <span class="ht ht-ins">🥵 0/3</span>
+        <span class="ht ht-want"></span>
+        <span class="ht ht-sp">⚡ 2x</span>
+        <span class="ht ht-who">😎 Stein</span>
+        <span class="ht ht-phone">📱 <b></b></span>
       </div>
       <div class="panel hud-map"><canvas width="352" height="352"></canvas><div class="map-foot"><span class="mf-l">N ↑</span><span class="mf-r">Av. Beira-Mar</span></div></div>
       <div class="panel hud-stats">
@@ -56,6 +66,14 @@ export class HUD {
     this.phClock = this.q('.ph-clock');
     this.phTitle = this.q('.ph-title');
     this.objs = this.q('.ph-objs');
+    this.questsEl = this.q('.ph-quests');
+    this.tMoney = this.q('.ht-money');
+    this.tHp = this.q('.ht-hp');
+    this.tIns = this.q('.ht-ins');
+    this.tWant = this.q('.ht-want');
+    this.tSp = this.q('.ht-sp');
+    this.tWho = this.q('.ht-who');
+    this.tPhone = this.q('.ht-phone b');
     this.statEls = [...this.root.querySelectorAll('.stat-row')].map((r) => ({ bar: r.querySelector('.meter i'), val: r.querySelector('.val'), key: r.querySelector('.val').dataset.s }));
     this.onoff = this.q('.snd-onoff');
     this.track = this.q('.snd-track');
@@ -137,7 +155,10 @@ export class HUD {
     const W = this.map.width;
     const { S, minX, minZ } = this.mapMeta;
     const zoom = 1.6; // px de tela por px base
-    const focus = g.player.inCar ? g.car.pos : g.player.pos;
+    const ROOMP = { lobby: 'concolores', devs: 'concolores', ceo: 'concolores', escape: 'medo' };
+    const inside = g.place ? PLACES[ROOMP[g.place.id] || g.place.id] : null;
+    const me = inside ? { x: -38.5, z: inside.door } : g.ctrlPos();
+    const focus = me;
     const half = W / 2 / zoom;
     const sx = (focus.x - minX) * S - half;
     const sz = (focus.z - minZ) * S - half;
@@ -160,8 +181,22 @@ export class HUD {
       }
       return [mx, mz];
     };
+    // estabelecimentos e becos
+    ctx.font = 'bold 16px Nunito';
+    ctx.textAlign = 'center';
+    for (const p of Object.values(PLACES)) {
+      const [mx, mz] = toMap(-41, p.door);
+      ctx.fillText(p.icon, mx, mz + 6);
+    }
+    for (const a of ALLEYS) {
+      const [mx, mz] = toMap(-45, (a.z0 + a.z1) / 2);
+      ctx.fillStyle = 'rgba(29,53,87,.85)';
+      ctx.fillRect(mx - 9, mz - 9, 18, 18);
+      ctx.fillStyle = '#fff';
+      ctx.fillText('P', mx, mz + 6);
+    }
     // pontos estratégicos
-    if (g.state.phase === 2) {
+    if (!g.state.flags.voltaFinal) {
       for (const s of Object.values(SPOTS)) {
         const done = g.state.counters.spots.includes(s.id);
         const [mx, mz] = dot(s.x, s.z, 13, done ? 'rgba(139,212,80,.5)' : 'rgba(46,196,182,.55)');
@@ -176,6 +211,9 @@ export class HUD {
       if (!n.active || !n.named || ['tadeu', 'katia', 'secretario', 'martin'].includes(n.id)) continue;
       dot(n.x, n.z, 5, g.npcHasQuest(n.id) ? '#ffd23f' : 'rgba(255,255,255,.75)');
     }
+    // companheiros
+    if (g.comp?.erikJoined && g.ctrl !== 'erik' && !g.place) dot(g.erik.pos.x, g.erik.pos.z, 5, '#7bdff2', '#0b1a33');
+    if (g.whiskyWith && g.ctrl !== 'whisky' && g.whisky.visible && !g.place) dot(g.whisky.pos.x, g.whisky.pos.z, 4, '#f4a261');
     // viatura
     if (g.traffic.police.active) {
       const p = g.traffic.police.group.position;
@@ -212,12 +250,13 @@ export class HUD {
       ctx.strokeRect(-6, -10, 12, 20);
       ctx.restore();
     }
-    // Stein
-    if (!g.player.inCar) {
-      const [mx, mz] = toMap(g.player.pos.x, g.player.pos.z);
+    // jogador (Stein, Erik ou Whisky)
+    if (!g.player.inCar || g.ctrl !== 'stein') {
+      const E = g.ctrlEnt();
+      const [mx, mz] = toMap(me.x, me.z);
       ctx.save();
       ctx.translate(mx, mz);
-      ctx.rotate(-g.player.heading + Math.PI);
+      ctx.rotate(-(inside ? Math.PI / 2 : E.heading) + Math.PI);
       ctx.beginPath();
       ctx.moveTo(0, -12);
       ctx.lineTo(8, 9);
@@ -242,8 +281,10 @@ export class HUD {
     // fase
     const def = g.phases.def;
     if (def) {
-      this.phTag.textContent = `FASE ${def.n}/5`;
-      this.phClock.textContent = '🕒 ' + (TIMES[def.n]?.label || '');
+      this.phTag.textContent = `DIA ${def.n}/6`;
+      const hr = s.clock?.hour ?? 8;
+      this.phClock.textContent = (hr >= 19.5 ? '🌙 ' : '🕒 ') + fmtHour(hr);
+      this.phClock.classList.toggle('late', hr >= 25);
       this.phTitle.textContent = def.title;
       const list = g.phases.list();
       const key = JSON.stringify(list.map((o) => [o.text, o.done, o.active]));
@@ -254,6 +295,30 @@ export class HUD {
           .join('');
       }
     }
+    // missões secundárias ativas
+    const qs = [...g.story.quests.values()];
+    const qk = qs.map((q) => q.icon + q.title + q.step).join('|') + (g.dayMainDone ? '!' : '');
+    if (qk !== this.lastQ) {
+      this.lastQ = qk;
+      this.questsEl.innerHTML = (g.dayMainDone ? '<div class="obj done"><span class="box">✓</span><span>Missão do dia completa! Curta até as 2h ou durma no carro.</span></div>' : '') + qs.map((q) => `<div class="qline"><b>${q.icon}</b><span><strong>${q.title}</strong><small>${q.step}</small></span></div>`).join('');
+    }
+    // barra de topo: dinheiro, vida, insolação, procurado, especial, personagem, celular
+    const set = (e, t) => e.textContent !== t && (e.textContent = t);
+    set(this.tMoney, `💸 R$ ${Math.round(s.money)}`);
+    set(this.tHp, `❤️ ${Math.round(s.hp ?? 100)}`);
+    this.tHp.classList.toggle('low', (s.hp ?? 100) < 35);
+    set(this.tIns, `🥵 ${s.sun.faints}/3`);
+    this.tIns.classList.toggle('low', s.sun.faints >= 2);
+    const w = Math.floor(s.wanted || 0);
+    set(this.tWant, w ? '🚨 ' + '★'.repeat(w) + '☆'.repeat(5 - w) : '');
+    this.tWant.classList.toggle('hidden', !w);
+    const used = !!s.flags['special' + s.phase];
+    set(this.tSp, g.slowmo > 0 ? `⚡ 2x! ${Math.ceil(g.slowmo)}s` : used ? '⚡ usado' : '⚡ 2x [X]');
+    this.tSp.classList.toggle('off', used && g.slowmo <= 0);
+    set(this.tWho, { stein: '😎 Stein', erik: '🧢 Erik', whisky: '🐶 Whisky' }[g.ctrl] + (g.comp?.available().length > 1 ? ' [C]' : ''));
+    const un = g.phone ? g.phone.unreadTotal() : 0;
+    set(this.tPhone, un ? String(un) : '');
+    this.tPhone.parentElement.classList.toggle('new', !!un);
     // atributos
     for (const st of this.statEls) {
       const v = Math.round(s.stats[st.key]);

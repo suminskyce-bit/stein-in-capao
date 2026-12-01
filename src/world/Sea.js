@@ -83,8 +83,11 @@ export class Sea {
     this.mat.uniforms.uSunColor.value.set(sky.preset.sunColor);
     this.mat.uniforms.uSky.value.set(sky.preset.horizon);
     const sunset = sky.preset === undefined ? false : sky.sunDir.y < 0.3;
-    this.mat.uniforms.uDeep.value.set(sunset ? '#2d5577' : '#2a6c86');
-    this.mat.uniforms.uShallow.value.set(sunset ? '#7c8f8e' : '#6f9e93');
+    const n = sky.night || 0;
+    const deep = new THREE.Color(sunset ? '#2d5577' : '#2a6c86').lerp(new THREE.Color('#0a1a2c'), n);
+    const shal = new THREE.Color(sunset ? '#7c8f8e' : '#6f9e93').lerp(new THREE.Color('#1d3340'), n);
+    this.mat.uniforms.uDeep.value.copy(deep);
+    this.mat.uniforms.uShallow.value.copy(shal);
   }
 
   update(t) {
