@@ -354,6 +354,8 @@ async function escapeRoom(g, S) {
   ]);
   const res = await S.until(() => {
     const dt = g.wdt;
+    // o relógio do resgate só corre com o jogador na rua (diálogo, menu ou dentro de prédio pausam)
+    if (g.place || g.mode !== 'play') return false;
     t -= dt;
     flick -= dt;
     if (flick <= 0) {
@@ -485,8 +487,13 @@ async function rescue(g, S) {
     S.done('resgate');
     return;
   }
-  await S.until(() => g.state.clock.hour >= 9.3 && !g.place && g.mode === 'play' && !g.combat.fight);
   const R = g.npcs.get('ronaldao');
+  // o alarme toca quando o Stein está na rua e perto do Posto 9 (o objetivo aponta pra lá)
+  await S.until(() => {
+    if (g.state.clock.hour < 9.3 || g.place || g.mode !== 'play' || g.combat.fight) return false;
+    const p = g.ctrlPos();
+    return Math.hypot(p.x - (R?.x ?? 58), p.z - (R?.z ?? 33)) < 90;
+  });
   const vic = g.npcs.list.find((n) => n.ambient && n.base?.behavior === 'lie' && !n.staged) || g.npcs.list.find((n) => n.ambient && !n.staged);
   const vz = (R?.z ?? 33) + 10;
   const vx = Math.min(X.deep - 2.5, g.world.shoreAt(vz) + 7.5); // fundo, mas dentro de onde dá pra nadar
@@ -521,6 +528,8 @@ async function rescue(g, S) {
   S.mark('resgate', null);
   S.quest('resgate', null);
   await S.fade(true, 0.5);
+  if (g.place) g.exitPlaceNow();
+  if (g.player.inCar) g.exitCar?.(true);
   const sx = g.world.shoreAt(vz) - 3;
   g.ctrlEnt().place(sx - 1.2, vz + 1, Math.PI / 2);
   g.npcs.stage(vic.id, sx, vz, Math.PI / 2, 'lie', { lift: 0 });

@@ -208,10 +208,10 @@ export class NPCManager {
   }
 
   /** De noite a areia esvazia (quem tomava sol, o vôlei e o vendedor vão embora) e sobra pouca gente correndo;
-   *  o calçadão e as rodinhas de conversa continuam. */
+   *  o calçadão, quem caminha na beira d'água e as rodinhas de conversa continuam (dá pra fazer show na areia). */
   setNight(on) {
     this.nightMode = on;
-    const gone = ['lie', 'sit', 'volley', 'beach', 'vendor'];
+    const gone = ['lie', 'sit', 'volley', 'vendor'];
     let jog = 1;
     for (const n of this.list) {
       if (!n.ambient || n.staged || !n.base) continue;
