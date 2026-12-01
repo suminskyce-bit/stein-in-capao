@@ -1,17 +1,15 @@
 {
   "whisky": {
     "file": "dog-shiba.glb",
-    "length": 0.46,
+    "length": 0.44,
     "colors": {
-      "Main": "#4a2b1b",
-      "Main_Light": "#c99260",
-      "Eyes_Pupil": "#120a05"
+      "Main": "#4a2c1d",
+      "Main_Light": "#cf9a63",
+      "Black": "#3b2219"
     },
     "bones": {
-      "Head": 1.32,
-      "Ear1.L": 1.55,
-      "Ear1.R": 1.55,
-      "Tail1": 1.15
+      "Head": 0.01,
+      "Tail1": 1.1
     },
     "extras": "whisky"
   },
