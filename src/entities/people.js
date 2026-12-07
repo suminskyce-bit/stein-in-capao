@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { crestTexture } from '../world/brand.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createJoints, limbGeo, mat, attachProp } from './rig.js';
+import { part, limbPart, scaledPart } from './parts.js';
 import { makeCanvas, toTexture } from '../world/textures.js';
 import { rng } from '../core/util.js';
 
@@ -420,19 +421,29 @@ export function buildPerson(spec) {
   const tr = 0.16 * s * bw;
 
   // ---------------------------------------------------------------- tronco
-  const torsoG = G(`ptorso${tr}_${dims.torsoLen}_${spec.female ? 1 : 0}_${spec.build === 'muscle' ? 1 : 0}`, () => {
-    const g = new THREE.CapsuleGeometry(tr, dims.torsoLen - tr * 1.3, 5, 14);
-    g.scale(spec.build === 'muscle' ? 1.12 : 1, 1, 0.7);
-    g.translate(0, dims.torsoLen / 2 + 0.02, 0);
-    return g;
-  });
-  add(j.torso, torsoG, bare ? skin : topM);
-  if (spec.build === 'xheavy' || spec.build === 'heavy') {
+  // tronco do Blender (masculino, feminino ou barrigudo); sem ele, a cápsula antiga
+  const heavyB = spec.build === 'xheavy' || spec.build === 'heavy';
+  const TP = part(spec.female ? 'TorsoF' : heavyB ? 'TorsoHeavy' : 'Torso');
+  const FZ = TP && heavyB ? 1.1 : 1; // enfeites da frente saem um pouco pra fora na barriga
+  if (TP) {
+    const tm = add(j.torso, TP, bare ? skin : topM);
+    tm.scale.set(tr * (spec.build === 'muscle' ? 1.12 : 1), dims.torsoLen, tr * (spec.build === 'xheavy' ? 1.1 : 1));
+    tm.position.y = 0.02;
+  } else {
+    const torsoG = G(`ptorso${tr}_${dims.torsoLen}_${spec.female ? 1 : 0}_${spec.build === 'muscle' ? 1 : 0}`, () => {
+      const g = new THREE.CapsuleGeometry(tr, dims.torsoLen - tr * 1.3, 5, 14);
+      g.scale(spec.build === 'muscle' ? 1.12 : 1, 1, 0.7);
+      g.translate(0, dims.torsoLen / 2 + 0.02, 0);
+      return g;
+    });
+    add(j.torso, torsoG, bare ? skin : topM);
+  }
+  if (!TP && heavyB) {
     const belly = add(j.torso, G(`belly${tr}`, () => new THREE.SphereGeometry(tr * 0.92, 16, 12)), bare ? skin : topM);
     belly.scale.set(1, 0.9, spec.build === 'xheavy' ? 0.95 : 0.75);
     belly.position.set(0, dims.torsoLen * 0.28, tr * (spec.build === 'xheavy' ? 0.42 : 0.25));
   }
-  if (spec.female && !bare) {
+  if (spec.female && !bare && !TP) {
     for (const sx of [1, -1]) {
       const b = add(j.torso, G('bust' + s, () => new THREE.SphereGeometry(0.06 * s, 10, 8)), topM);
       b.position.set(sx * 0.065 * s, dims.torsoLen * 0.62, tr * 0.6);
@@ -444,27 +455,27 @@ export function buildPerson(spec) {
       const g = new THREE.PlaneGeometry(0.11 * s, 0.22 * s);
       return g;
     }), mat(spec.shirt || '#f4f4f2'), false);
-    v.position.set(0, dims.torsoLen * 0.78, tr * 0.72);
+    v.position.set(0, dims.torsoLen * 0.78, tr * 0.72 * FZ);
     if (spec.tie !== false) {
       const tie = add(j.torso, G('tie' + s, () => new THREE.BoxGeometry(0.035 * s, 0.24 * s, 0.01)), mat(spec.tie || '#7a1020'), false);
-      tie.position.set(0, dims.torsoLen * 0.7, tr * 0.74);
+      tie.position.set(0, dims.torsoLen * 0.7, tr * 0.74 * FZ);
     }
     for (const sx of [1, -1]) {
       const lap = add(j.torso, G('lapel' + s, () => new THREE.BoxGeometry(0.05 * s, 0.24 * s, 0.015)), mat(shade(spec.topColor || '#222', 0.8)), false);
-      lap.position.set(sx * 0.07 * s, dims.torsoLen * 0.76, tr * 0.7);
+      lap.position.set(sx * 0.07 * s, dims.torsoLen * 0.76, tr * 0.7 * FZ);
       lap.rotation.z = sx * 0.35;
     }
   }
   if (top === 'uniform') {
     const badge = add(j.torso, G('badge', () => new THREE.CircleGeometry(0.025, 6)), mat('#e5c34a', { metalness: 0.8, roughness: 0.3 }), false);
-    badge.position.set(0.07 * s, dims.torsoLen * 0.75, tr * 0.72);
+    badge.position.set(0.07 * s, dims.torsoLen * 0.75, tr * 0.72 * FZ);
     const belt = add(j.pelvis, G('belt' + tr, () => new THREE.TorusGeometry(tr * 0.95, 0.018, 6, 18)), mat('#111'), false);
     belt.rotation.x = Math.PI / 2;
     belt.scale.set(1, 0.72, 1);
   }
   if (top === 'apron') {
     const ap = add(j.torso, G('apron' + s, () => new THREE.PlaneGeometry(0.28 * s, 0.6 * s)), mat('#f6f6f2', { side: THREE.DoubleSide }), false);
-    ap.position.set(0, dims.torsoLen * 0.3, tr * 0.76);
+    ap.position.set(0, dims.torsoLen * 0.3, tr * 0.76 * FZ);
   }
   if (top === 'hoodie' || top === 'rapper') {
     const hood = add(j.torso, G('hood' + tr, () => new THREE.TorusGeometry(tr * 0.7, tr * 0.25, 6, 14)), topM);
@@ -498,7 +509,7 @@ export function buildPerson(spec) {
     }
     if (!KIT.crest) KIT.crest = new THREE.MeshBasicMaterial({ map: crestTexture(), transparent: true, alphaTest: 0.3 });
     const cr = add(j.torso, G('kitCrest' + s, () => new THREE.PlaneGeometry(0.075 * s, 0.1 * s)), KIT.crest, false);
-    cr.position.set(-0.075 * s, dims.torsoLen * 0.72, tr * 0.73);
+    cr.position.set(-0.075 * s, dims.torsoLen * 0.72, tr * 0.73 * FZ);
     for (const arm of [j.lSh, j.rSh]) {
       const cuff = add(arm, G('kitCuff' + s, () => new THREE.TorusGeometry(0.05 * s, 0.009, 5, 12)), red, false);
       cuff.rotation.x = Math.PI / 2;
@@ -513,19 +524,26 @@ export function buildPerson(spec) {
   if (spec.lenco) {
     const l = add(j.torso, G('lenco' + s, () => new THREE.ConeGeometry(0.07 * s, 0.12 * s, 3)), mat(spec.lenco), false);
     l.rotation.x = Math.PI;
-    l.position.set(0, dims.torsoLen - 0.04, tr * 0.68);
+    l.position.set(0, dims.torsoLen - 0.04, tr * 0.68 * FZ);
   }
   if (top === 'dress') {
     const sk = add(j.pelvis, G(`dress${s}`, () => new THREE.CylinderGeometry(0.15 * s, 0.3 * s, 0.55 * s, 14, 1, true)), mat(spec.topColor || '#c77dff', { side: THREE.DoubleSide }));
     sk.position.y = -0.18 * s;
   }
   // quadril
-  const pel = add(j.pelvis, G(`ppel${tr}`, () => {
-    const g = new THREE.SphereGeometry(tr * 0.98, 12, 8);
-    g.scale(1, 0.75, 0.72);
-    return g;
-  }), botM);
-  pel.position.y = 0.01;
+  const HP = part('Hips');
+  if (HP) {
+    const hm = add(j.pelvis, HP, botM);
+    hm.scale.setScalar(tr);
+    hm.position.y = 0.01;
+  } else {
+    const pel = add(j.pelvis, G(`ppel${tr}`, () => {
+      const g = new THREE.SphereGeometry(tr * 0.98, 12, 8);
+      g.scale(1, 0.75, 0.72);
+      return g;
+    }), botM);
+    pel.position.y = 0.01;
+  }
 
   // ---------------------------------------------------------------- cabeça
   add(j.neck, G(`pneck${s}${bw}`, () => {
@@ -546,6 +564,25 @@ export function buildPerson(spec) {
   });
   const chin = spec.chin === 'big' ? 1.12 : 1;
   const headG = G(`phead${hr}_${chin}_${spec.jaw || 0}`, () => {
+    const HD = part('Head');
+    if (HD) {
+      // cabeça esculpida no Blender (mesmo UV da esfera, então a textura do rosto encaixa)
+      const g = HD.clone();
+      g.scale(hr, hr, hr);
+      const p = g.attributes.position;
+      if (chin !== 1 || spec.jaw) {
+        for (let i = 0; i < p.count; i++) {
+          const y = p.getY(i);
+          if (y < -hr * 0.3) {
+            const k = (-y - hr * 0.3) / (hr * 0.7);
+            p.setY(i, y - k * hr * (chin - 1) * 0.9);
+            p.setZ(i, p.getZ(i) * (1 + k * (chin - 1) * 0.8));
+            p.setX(i, p.getX(i) * (1 + (spec.jaw || 0) * k));
+          }
+        }
+      }
+      return g;
+    }
     const g = new THREE.SphereGeometry(hr, 32, 22);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -586,12 +623,18 @@ export function buildPerson(spec) {
   }
   // nariz
   const nk = spec.nose || 1;
-  const nose = add(head, G('pnose' + s + nk, () => {
-    const g = new THREE.SphereGeometry(0.02 * s * nk, 10, 8);
-    g.scale(0.9, 1.1, 1.15);
-    return g;
-  }), mat(shade(skinC, 0.95)));
-  nose.position.copy(onFace(0.54 * Math.PI, Math.PI / 2, 0.98));
+  const noseP = scaledPart('Nose', s * nk * 1.15, mat(shade(skinC, 0.95)));
+  if (noseP) {
+    head.add(noseP);
+    noseP.position.copy(onFace(0.545 * Math.PI, Math.PI / 2, 0.955));
+  } else {
+    const nose = add(head, G('pnose' + s + nk, () => {
+      const g = new THREE.SphereGeometry(0.02 * s * nk, 10, 8);
+      g.scale(0.9, 1.1, 1.15);
+      return g;
+    }), mat(shade(skinC, 0.95)));
+    nose.position.copy(onFace(0.54 * Math.PI, Math.PI / 2, 0.98));
+  }
   // orelhas
   for (const sx of [1, -1]) {
     if (spec.ears === 'goblin') {
@@ -604,9 +647,15 @@ export function buildPerson(spec) {
       ear.position.set(sx * hr * 0.9, 0.0, -0.01);
       ear.rotation.set(-0.5, 0, -sx * 0.95);
     } else {
-      const ear = add(head, G('pear' + s, () => new THREE.SphereGeometry(0.032 * s, 8, 6)), mat(shade(skinC, 0.95)));
-      ear.scale.set(0.38, 1, 0.72);
-      ear.position.set(sx * hr * 0.92, -0.004, -0.008);
+      const earP = scaledPart('Ear', s, mat(shade(skinC, 0.95)), sx);
+      if (earP) {
+        head.add(earP);
+        earP.position.set(sx * hr * 0.88, -0.006, -0.01);
+      } else {
+        const ear = add(head, G('pear' + s, () => new THREE.SphereGeometry(0.032 * s, 8, 6)), mat(shade(skinC, 0.95)));
+        ear.scale.set(0.38, 1, 0.72);
+        ear.position.set(sx * hr * 0.92, -0.004, -0.008);
+      }
     }
   }
   // boca animada
@@ -697,7 +746,16 @@ export function buildPerson(spec) {
     [j.lSh, j.lEl],
     [j.rSh, j.rEl],
   ]) {
-    add(sh, limbGeo(0.055 * s * aw, 0.048 * s * aw, dims.upperArm), sleeve ? topM : skin);
+    const side = Math.sign(sh.position.x) || 1;
+    // com as peças do Blender: camiseta tem manga curta de verdade (braço de fora embaixo da manga)
+    const ua = limbPart('UpperArm', 0.055 * s * aw, dims.upperArm, longSleeve ? topM : sleeve && !part('Sleeve') ? topM : skin, side);
+    if (ua) {
+      sh.add(ua);
+      if (sleeve && !longSleeve) {
+        const sl = limbPart('Sleeve', 0.055 * s * aw, dims.upperArm, mat(spec.topColor || '#3b82f6', { roughness: 0.85, side: THREE.DoubleSide }), side);
+        if (sl) sh.add(sl);
+      }
+    } else add(sh, limbGeo(0.055 * s * aw, 0.048 * s * aw, dims.upperArm), sleeve ? topM : skin);
     if (top === 'rapper') {
       const sl = add(sh, G('baggy' + s, () => {
         const g = new THREE.CylinderGeometry(0.075 * s, 0.085 * s, 0.2 * s, 10);
@@ -706,24 +764,44 @@ export function buildPerson(spec) {
       }), topM);
       sl.castShadow = true;
     }
-    add(el, limbGeo(0.046 * s * aw, 0.04 * s, dims.foreArm), longSleeve ? topM : skin);
-    const hand = add(el, G('phand' + s, () => new THREE.SphereGeometry(0.043 * s, 8, 6)), skin, false);
-    hand.scale.set(0.85, 1.1, 0.7);
-    hand.position.y = -dims.foreArm - 0.02;
+    const fa = limbPart('Forearm', 0.046 * s * aw, dims.foreArm, longSleeve ? topM : skin, side);
+    if (fa) el.add(fa);
+    else add(el, limbGeo(0.046 * s * aw, 0.04 * s, dims.foreArm), longSleeve ? topM : skin);
+    const handP = scaledPart('Hand', s * Math.min(1.12, aw), skin, side, false);
+    if (handP) {
+      el.add(handP);
+      handP.position.y = -dims.foreArm + 0.01;
+    } else {
+      const hand = add(el, G('phand' + s, () => new THREE.SphereGeometry(0.043 * s, 8, 6)), skin, false);
+      hand.scale.set(0.85, 1.1, 0.7);
+      hand.position.y = -dims.foreArm - 0.02;
+    }
   }
   const longPants = spec.bottom === 'pants';
   for (const [hip, knee] of [
     [j.lHip, j.lKnee],
     [j.rHip, j.rKnee],
   ]) {
-    add(hip, limbGeo(0.075 * s * bw, 0.062 * s * Math.min(1.2, bw), dims.thigh), top === 'dress' ? skin : botM);
-    add(knee, limbGeo(0.058 * s * Math.min(1.15, bw), 0.046 * s, dims.shin), longPants ? botM : skin);
-    const foot = add(knee, G('pfoot' + s, () => {
-      const g = new THREE.BoxGeometry(0.095 * s, 0.06 * s, 0.22 * s);
-      g.translate(0, -0.03 * s, 0.045 * s);
-      return g;
-    }), spec.barefoot ? skin : shoeM);
-    foot.position.y = -dims.shin;
+    const side = Math.sign(hip.position.x) || 1;
+    const th = limbPart('Thigh', 0.075 * s * bw, dims.thigh, top === 'dress' ? skin : botM, side);
+    if (th) hip.add(th);
+    else add(hip, limbGeo(0.075 * s * bw, 0.062 * s * Math.min(1.2, bw), dims.thigh), top === 'dress' ? skin : botM);
+    const sn = limbPart('Shin', 0.058 * s * Math.min(1.15, bw), dims.shin, longPants ? botM : skin, side);
+    if (sn) knee.add(sn);
+    else add(knee, limbGeo(0.058 * s * Math.min(1.15, bw), 0.046 * s, dims.shin), longPants ? botM : skin);
+    const up = scaledPart('ShoeUpper', s, spec.barefoot ? skin : shoeM, side);
+    if (up) {
+      const so = scaledPart('ShoeSole', s, spec.barefoot ? skin : mat(spec.sole || '#ecebe6', { roughness: 0.7 }), side, false);
+      up.position.y = so.position.y = -dims.shin + 0.012;
+      knee.add(up, so);
+    } else {
+      const foot = add(knee, G('pfoot' + s, () => {
+        const g = new THREE.BoxGeometry(0.095 * s, 0.06 * s, 0.22 * s);
+        g.translate(0, -0.03 * s, 0.045 * s);
+        return g;
+      }), spec.barefoot ? skin : shoeM);
+      foot.position.y = -dims.shin;
+    }
   }
   if (spec.prop) attachProp(j, spec.prop);
   j.person = true;

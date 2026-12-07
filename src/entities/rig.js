@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { part, limbPart, scaledPart } from './parts.js';
 
 // Esqueleto procedural compartilhado (Stein e NPCs) + animador por poses.
 // Frente do personagem = +z local. Esquerda do personagem = +x local.
@@ -111,13 +112,22 @@ export function buildNPC(spec) {
 
   // tronco
   const tr = 0.16 * s * heavy;
-  const torsoG = geo(`torso${tr}_${dims.torsoLen}_${spec.female ? 1 : 0}`, () => {
-    const g = new THREE.CapsuleGeometry(tr, dims.torsoLen - tr * 1.3, 4, 12);
-    g.scale(1, 1, 0.68);
-    g.translate(0, dims.torsoLen / 2 + 0.02, 0);
-    return g;
-  });
-  j.torso.add(meshOf(torsoG, torsoMat));
+  const TP = part(spec.female ? 'TorsoF' : spec.build === 'heavy' ? 'TorsoHeavy' : 'Torso');
+  if (TP) {
+    // peças do Blender (tools/blender/people.py)
+    const tm = meshOf(TP, torsoMat);
+    tm.scale.set(tr, dims.torsoLen, tr);
+    tm.position.y = 0.02;
+    j.torso.add(tm);
+  } else {
+    const torsoG = geo(`torso${tr}_${dims.torsoLen}_${spec.female ? 1 : 0}`, () => {
+      const g = new THREE.CapsuleGeometry(tr, dims.torsoLen - tr * 1.3, 4, 12);
+      g.scale(1, 1, 0.68);
+      g.translate(0, dims.torsoLen / 2 + 0.02, 0);
+      return g;
+    });
+    j.torso.add(meshOf(torsoG, torsoMat));
+  }
   if (style === 'dress') {
     const skirt = meshOf(geo(`dress${s}`, () => new THREE.CylinderGeometry(0.15 * s, 0.3 * s, 0.55 * s, 14, 1, true)), shirt);
     skirt.material.side = THREE.DoubleSide;
@@ -128,24 +138,40 @@ export function buildNPC(spec) {
     // ombros de fora
   }
   // pélvis / bermuda
-  const pel = meshOf(geo(`pel${tr}`, () => {
-    const g = new THREE.SphereGeometry(tr * 0.98, 12, 8);
-    g.scale(1, 0.75, 0.7);
-    return g;
-  }), bottom);
+  const HP = part('Hips');
+  const pel = HP
+    ? meshOf(HP, bottom)
+    : meshOf(geo(`pel${tr}`, () => {
+        const g = new THREE.SphereGeometry(tr * 0.98, 12, 8);
+        g.scale(1, 0.75, 0.7);
+        return g;
+      }), bottom);
+  if (HP) pel.scale.setScalar(tr);
   j.pelvis.add(pel);
   // pescoço e cabeça
   const neck = meshOf(geo(`neck${s}`, () => new THREE.CylinderGeometry(0.05 * s, 0.055 * s, dims.neckLen + 0.04, 8)), skin);
   neck.position.y = dims.neckLen / 2;
   j.neck.add(neck);
   const hr = 0.112 * s;
-  const headM = meshOf(geo(`head${hr}`, () => {
+  const HD = part('Head');
+  const headM = meshOf(HD || geo(`head${hr}`, () => {
     const g = new THREE.SphereGeometry(hr, 16, 12);
     g.scale(0.92, 1.08, 1);
     return g;
   }), skin);
+  if (HD) headM.scale.setScalar(hr);
   headM.position.y = hr * 0.95;
   j.head.add(headM);
+  const nz = scaledPart('Nose', s * 1.1, skin);
+  if (nz) {
+    nz.position.set(0, hr * 0.95 - hr * 0.14, hr * 0.955);
+    j.head.add(nz);
+    for (const sx of [1, -1]) {
+      const ear = scaledPart('Ear', s, skin, sx);
+      ear.position.set(sx * hr * 0.88, hr * 0.95 - 0.006, -0.01);
+      j.head.add(ear);
+    }
+  }
   // olhos simples
   const eyeG = geo('npcEye', () => new THREE.SphereGeometry(0.014, 6, 4));
   for (const sx of [1, -1]) {
@@ -222,6 +248,17 @@ export function buildNPC(spec) {
     [j.lSh, j.lEl],
     [j.rSh, j.rEl],
   ]) {
+    const side = Math.sign(sh.position.x) || 1;
+    const ua = limbPart('UpperArm', 0.055 * s * heavy, dims.upperArm, skin, side);
+    if (ua) {
+      sh.add(ua);
+      if (sleeve && !bare) sh.add(limbPart('Sleeve', 0.055 * s * heavy, dims.upperArm, mat(spec.shirt || '#3b82f6', { side: THREE.DoubleSide }), side));
+      el.add(limbPart('Forearm', 0.046 * s * heavy, dims.foreArm, skin, side));
+      const hp = scaledPart('Hand', s * Math.min(1.1, heavy), skin, side, false);
+      hp.position.y = -dims.foreArm + 0.01;
+      el.add(hp);
+      continue;
+    }
     sh.add(meshOf(limbGeo(0.055 * s * heavy, 0.048 * s * heavy, dims.upperArm), sleeve && !bare ? shirt : skin));
     el.add(meshOf(limbGeo(0.046 * s * heavy, 0.04 * s, dims.foreArm), skin));
     const hand = meshOf(geo(`hand${s}`, () => new THREE.SphereGeometry(0.045 * s, 8, 6)), skin, false);
@@ -234,6 +271,17 @@ export function buildNPC(spec) {
     [j.lHip, j.lKnee],
     [j.rHip, j.rKnee],
   ]) {
+    const side = Math.sign(hip.position.x) || 1;
+    const th = limbPart('Thigh', 0.075 * s * heavy, dims.thigh, style === 'dress' ? skin : bottom, side);
+    if (th) {
+      hip.add(th);
+      knee.add(limbPart('Shin', 0.058 * s, dims.shin, longPants ? bottom : skin, side));
+      const up = scaledPart('ShoeUpper', s, spec.barefoot ? skin : shoe, side);
+      const so = scaledPart('ShoeSole', s, spec.barefoot ? skin : mat('#ecebe6', { roughness: 0.7 }), side, false);
+      up.position.y = so.position.y = -dims.shin + 0.012;
+      knee.add(up, so);
+      continue;
+    }
     hip.add(meshOf(limbGeo(0.075 * s * heavy, 0.06 * s, dims.thigh), style === 'dress' ? skin : bottom));
     knee.add(meshOf(limbGeo(0.058 * s, 0.046 * s, dims.shin), longPants ? bottom : skin));
     const foot = meshOf(geo(`foot${s}`, () => {

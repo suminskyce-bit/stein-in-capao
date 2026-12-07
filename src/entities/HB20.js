@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildKombi } from './kombi.js';
 import { extrudeSide, taper } from './cars.js';
 import { grilleTexture, plateTexture, signTexture } from '../world/textures.js';
@@ -114,6 +116,7 @@ export class HB20 {
     this.headlights = false;
     this.lastCrash = 0;
     this.build(envMats);
+    this.loadModel();
   }
 
   build() {
@@ -131,6 +134,7 @@ export class HB20 {
       rimDark: new THREE.MeshStandardMaterial({ color: '#3a3e45', metalness: 0.6, roughness: 0.4 }),
     };
     this.paint = paint;
+    this.glassMat = glass;
 
     const root = (this.group = new THREE.Group());
     const chassis = (this.chassis = new THREE.Group());
@@ -222,7 +226,7 @@ export class HB20 {
       fog.translate(sx * 0.62, 0.44, S.L / 2 + 0.06);
       add(fog, black);
     }
-    const plate = new THREE.MeshStandardMaterial({ map: plateTexture('STE1N50'), roughness: 0.5 });
+    const plate = (this.plateMat = new THREE.MeshStandardMaterial({ map: plateTexture('STE1N50'), roughness: 0.5 }));
     const pf = new THREE.PlaneGeometry(0.4, 0.13);
     pf.translate(0, 0.5, S.L / 2 + 0.075);
     add(pf, plate);
@@ -282,7 +286,7 @@ export class HB20 {
     const cab = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 0.12), carpet);
     cab.position.set(0, 0.9, 0);
     box.add(cab);
-    this.cones = [];
+    this.woofers = [];
     this.ledMat = new THREE.MeshStandardMaterial({ color: '#33e0ff', emissive: '#33e0ff', emissiveIntensity: 0.8 });
     const coneMat = new THREE.MeshStandardMaterial({ color: '#2a2b30', roughness: 0.7 });
     const capMat = new THREE.MeshStandardMaterial({ color: '#c4c9cf', metalness: 0.8, roughness: 0.3 });
@@ -300,7 +304,7 @@ export class HB20 {
       ring.position.y = -0.04;
       w.add(cone, dust, ring);
       box.add(w);
-      this.cones.push(w);
+      this.woofers.push(w);
     }
     const tweet = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 8), capMat);
     tweet.position.set(0, 1.06, -0.06);
@@ -350,6 +354,7 @@ export class HB20 {
     const hbTag = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.05), new THREE.MeshStandardMaterial({ map: signTexture('HB20', { bg: '#1f4fa8', fg: '#e8edf2', w: 256, h: 64, size: 44 }), metalness: 0.6 }));
     hbTag.rotation.y = Math.PI;
     hbTag.position.set(-0.42, 0.88, -2.03);
+    this.tagMat = hbTag.material;
     tg.add(hbTag);
     this.hbParts = [...chassis.children];
 
@@ -420,6 +425,90 @@ export class HB20 {
     });
     this.scene.add(root);
     this.sync();
+  }
+
+  /** Troca a carroceria procedural pelo HB20 modelado no Blender (tools/blender/hb20.py → public/models/hb20.glb). */
+  loadModel(url = 'models/hb20.glb') {
+    if (typeof window === 'undefined') return;
+    const ld = new GLTFLoader();
+    ld.setMeshoptDecoder(MeshoptDecoder);
+    ld.loadAsync(url)
+      .then((gl) => this.useModel(gl.scene))
+      .catch((e) => console.warn('[HB20] modelo do Blender não carregou; fica o procedural.', e?.message));
+  }
+
+  useModel(scene) {
+    const byName = { Paint: this.paint, HeadLamp: this.headMat, TailLamp: this.tailMat, Glass: this.glassMat, Plate: this.plateMat };
+    const fix = (m) => {
+      if (byName[m.name]) return byName[m.name];
+      if (!m.transparent) m.side = THREE.DoubleSide;
+      return m;
+    };
+    scene.updateMatrixWorld(true);
+    const body = new THREE.Group();
+    body.name = 'hb20-blender';
+    const tg = [];
+    let hinge = null;
+    let wheel = null;
+    let steering = null;
+    for (const node of [...scene.children]) {
+      if (node.name === 'TG_Hinge') {
+        hinge = node.position.clone();
+        continue;
+      }
+      node.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);
+        if (node.name === 'TG_Tag') o.material = this.tagMat;
+        o.castShadow = true;
+        o.receiveShadow = node.name === 'Body' || node.name === 'Interior';
+      });
+      if (node.name === 'Wheel') wheel = node;
+      else if (node.name === 'SteeringWheel') steering = node;
+      else if (node.name.startsWith('TG_')) tg.push(node);
+      else body.add(node);
+    }
+    // carroceria nova no lugar da procedural (o paredão, a dobradiça e a Kombi ficam)
+    const ch = this.chassis;
+    for (const c of [...ch.children]) if (c !== this.hinge && c !== this.speakerBox && c !== this.kombi) ch.remove(c);
+    ch.add(body);
+    // tampa traseira pendurada na dobradiça do modelo
+    if (hinge) this.hinge.position.copy(hinge);
+    const tgGroup = this.hinge.children[0];
+    tgGroup.clear();
+    tgGroup.position.copy(this.hinge.position).negate();
+    for (const n of tg) tgGroup.add(n);
+    // volante gira com o esterço (eixo inclinado da coluna)
+    if (steering) {
+      const c = new THREE.Vector3(0.38, 0.94, 0.34);
+      const axis = new THREE.Vector3(0, 0.41, 0.91).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+      const outer = new THREE.Group();
+      outer.position.copy(c);
+      outer.quaternion.copy(q);
+      const inner = new THREE.Group();
+      outer.add(inner);
+      const qi = q.clone().invert();
+      steering.quaternion.premultiply(qi);
+      steering.position.sub(c).applyQuaternion(qi);
+      inner.add(steering);
+      body.add(outer);
+      this.steeringWheel = inner;
+    }
+    // rodas diamantadas do Blender (face de fora em +x; do lado direito espelha)
+    if (wheel) {
+      for (const w of this.wheels) {
+        w.clear();
+        const k = wheel.clone();
+        k.position.set(0, 0, 0);
+        if (w.parent.position.x < 0) k.scale.x = -1;
+        w.add(k);
+      }
+    }
+    for (const c of this.cones) c.position.set(Math.sign(c.position.x) * 0.58, 0.78, 1.95);
+    this.hbParts = [body, this.hinge, this.speakerBox];
+    this.modelLoaded = true;
+    this.setSkin(this.skin);
   }
 
   get forward() {
@@ -540,12 +629,14 @@ export class HB20 {
   update(dt, pulse = 0, stereoOn = false) {
     for (const w of this.wheels) w.rotation.x += (this.speed / S.wr) * dt;
     for (const p of this.steerPivots) p.rotation.y = this.steer * 0.9;
+    if (this.steeringWheel) this.steeringWheel.rotation.z = this.steer * 2.4;
     this.chassis.rotation.z = damp(this.chassis.rotation.z, clamp(-this.steer * this.speed * 0.006, -0.05, 0.05), 5, dt);
     this.chassis.rotation.x = damp(this.chassis.rotation.x, clamp(-this.throttle * 0.012, -0.02, 0.02), 4, dt);
     this.trunkOpen = damp(this.trunkOpen, this.trunkTarget, 3.5, dt);
     this.hinge.rotation.x = this.trunkOpen * 1.75;
+    // os alto-falantes do paredão pulsam no grave
     const k = 1 + pulse * 0.12;
-    for (const c of this.cones) c.scale.set(k, 1 + pulse * 0.6, k);
+    for (const c of this.woofers) c.scale.set(k, 1 + pulse * 0.6, k);
     this.ledMat.emissiveIntensity = stereoOn ? 0.6 + pulse * 2.5 : 0.05;
     this.ledMat.emissive.setHSL((performance.now() / 4000) % 1, 0.9, 0.55);
     // carroceria treme no grave quando o som está alto; suspensão balança na areia

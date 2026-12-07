@@ -1609,6 +1609,7 @@ export class Game {
   }
 
   updateCamera(dt, allowInput = true) {
+    if (this.freezeCam) return; // câmera parada (usada nos testes/fotos)
     const input = this.input;
     const sens = this.meta.settings.sensitivity;
     const fpNow = this.isFirstPerson();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createJoints, animateRig, limbGeo } from './rig.js';
+import { part, limbPart, scaledPart } from './parts.js';
 import { makeCanvas, toTexture } from '../world/textures.js';
 import { MASK } from '../world/Colliders.js';
 import { damp, dampAngle, rng, clamp } from '../core/util.js';
@@ -184,6 +185,8 @@ export function buildStein() {
   const neckMat = new THREE.MeshStandardMaterial({ map: neckTexture(), roughness: 0.6 });
   const noseMat = new THREE.MeshStandardMaterial({ color: '#eba48e', roughness: 0.55 });
   const black = new THREE.MeshStandardMaterial({ color: '#141417', roughness: 0.92 });
+  const blackDS = black.clone();
+  blackDS.side = THREE.DoubleSide;
   const pants = new THREE.MeshStandardMaterial({ color: '#1a1a1e', roughness: 0.85 });
   const shoe = new THREE.MeshStandardMaterial({ color: '#25272c', roughness: 0.6 });
   const sole = new THREE.MeshStandardMaterial({ color: '#61656d', roughness: 0.8 });
@@ -197,10 +200,18 @@ export function buildStein() {
   };
 
   // tronco (camiseta preta, corpo mais cheinho)
-  const torsoG = new THREE.CapsuleGeometry(0.165, 0.2, 5, 14);
-  torsoG.scale(1, 1, 0.74);
-  torsoG.translate(0, 0.21, 0);
-  add(j.torso, torsoG, black);
+  // tronco do Blender (o Stein é baixinho e cheinho: mais largo e fundo que o normal)
+  const TP = part('Torso');
+  if (TP) {
+    const tm = add(j.torso, TP, black);
+    tm.scale.set(0.162, dims.torsoLen * 1.04, 0.165 * 1.02);
+    tm.position.y = -0.02;
+  } else {
+    const torsoG = new THREE.CapsuleGeometry(0.165, 0.2, 5, 14);
+    torsoG.scale(1, 1, 0.74);
+    torsoG.translate(0, 0.21, 0);
+    add(j.torso, torsoG, black);
+  }
   const collar = new THREE.TorusGeometry(0.058, 0.012, 6, 18);
   collar.rotateX(Math.PI / 2);
   collar.translate(0, dims.torsoLen + 0.005, 0.004);
@@ -211,9 +222,15 @@ export function buildStein() {
   chain.translate(0, dims.torsoLen - 0.025, 0.035);
   add(j.torso, chain, silver, false);
   // quadril / calça
-  const pel = new THREE.SphereGeometry(0.158, 14, 10);
-  pel.scale(1, 0.7, 0.74);
-  add(j.pelvis, pel, pants);
+  const HP = part('Hips');
+  if (HP) {
+    const hm = add(j.pelvis, HP, pants);
+    hm.scale.set(0.16, 0.15, 0.165);
+  } else {
+    const pel = new THREE.SphereGeometry(0.158, 14, 10);
+    pel.scale(1, 0.7, 0.74);
+    add(j.pelvis, pel, pants);
+  }
 
   // pescoço com tatuagem
   const neckG = new THREE.CylinderGeometry(0.054, 0.06, 0.1, 16, 1, true);
@@ -222,16 +239,32 @@ export function buildStein() {
 
   // cabeça redonda
   const hr = 0.116;
-  const headG = new THREE.SphereGeometry(hr, 40, 28);
-  const p = headG.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    const k = y < 0 ? 1.06 - (y / hr) * -0.02 : 1;
-    p.setX(i, p.getX(i) * k);
-    p.setZ(i, p.getZ(i) * (y < 0 ? 1.03 : 1));
+  const HD = part('Head');
+  let headG;
+  if (HD) {
+    // cabeça esculpida do Blender, com as bochechas redondas do Stein
+    headG = HD.clone();
+    headG.scale(hr, hr * (1.06 / 1.07), hr);
+    const p = headG.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 0) {
+        p.setX(i, p.getX(i) * (1.06 + (y / hr) * 0.02 * -1 * -1));
+        p.setZ(i, p.getZ(i) * 1.03);
+      }
+    }
+  } else {
+    headG = new THREE.SphereGeometry(hr, 40, 28);
+    const p = headG.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      const k = y < 0 ? 1.06 - (y / hr) * -0.02 : 1;
+      p.setX(i, p.getX(i) * k);
+      p.setZ(i, p.getZ(i) * (y < 0 ? 1.03 : 1));
+    }
+    headG.scale(0.93, 1.06, 1);
+    headG.computeVertexNormals();
   }
-  headG.scale(0.93, 1.06, 1);
-  headG.computeVertexNormals();
   const headGroup = new THREE.Group();
   headGroup.position.y = hr * 0.95;
   j.head.add(headGroup);
@@ -266,9 +299,15 @@ export function buildStein() {
     j.eyes.push(e);
   }
   // nariz arredondado e vermelho de sol + piercing prata (narina direita)
-  const nose = add(headGroup, new THREE.SphereGeometry(0.021, 14, 10), noseMat);
-  nose.scale.set(0.95, 1.05, 1.05);
-  nose.position.copy(onFace(0.54 * Math.PI, Math.PI / 2, 0.98));
+  const noseP = scaledPart('Nose', 1.2, noseMat);
+  const nose = noseP || add(headGroup, new THREE.SphereGeometry(0.021, 14, 10), noseMat);
+  if (noseP) {
+    headGroup.add(noseP);
+    nose.position.copy(onFace(0.545 * Math.PI, Math.PI / 2, 0.955));
+  } else {
+    nose.scale.set(0.95, 1.05, 1.05);
+    nose.position.copy(onFace(0.54 * Math.PI, Math.PI / 2, 0.98));
+  }
   for (const sx of [1, -1]) {
     const n = add(headGroup, new THREE.SphereGeometry(0.005, 6, 4), new THREE.MeshStandardMaterial({ color: '#8a4a3e' }), false);
     n.position.copy(nose.position).add(new THREE.Vector3(sx * 0.009, -0.012, 0.009));
@@ -277,9 +316,15 @@ export function buildStein() {
   stud.position.copy(nose.position).add(new THREE.Vector3(-0.0165, -0.007, 0.009));
   // orelhas
   for (const sx of [1, -1]) {
-    const ear = add(headGroup, new THREE.SphereGeometry(0.033, 10, 8), noseMat);
-    ear.scale.set(0.38, 1, 0.72);
-    ear.position.set(sx * hr * 0.92, -0.004, -0.008);
+    const earP = scaledPart('Ear', 1.0, noseMat, sx);
+    if (earP) {
+      headGroup.add(earP);
+      earP.position.set(sx * hr * 0.88, -0.006, -0.01);
+    } else {
+      const ear = add(headGroup, new THREE.SphereGeometry(0.033, 10, 8), noseMat);
+      ear.scale.set(0.38, 1, 0.72);
+      ear.position.set(sx * hr * 0.92, -0.004, -0.008);
+    }
     if (sx === 1) {
       const ring = add(headGroup, new THREE.SphereGeometry(0.0055, 8, 6), silver, false);
       ring.position.set(sx * hr * 0.95, -0.03, 0.004);
@@ -298,31 +343,58 @@ export function buildStein() {
     [j.lSh, j.lEl],
     [j.rSh, j.rEl],
   ]) {
-    const sleeve = new THREE.CapsuleGeometry(0.057, 0.07, 4, 12);
-    sleeve.translate(0, -0.055, 0);
-    add(sh, sleeve, black);
-    add(sh, limbGeo(0.052, 0.046, dims.upperArm), skin);
-    add(el, limbGeo(0.046, 0.039, dims.foreArm), skin);
-    const hand = add(el, new THREE.SphereGeometry(0.038, 10, 8), skin, false);
-    hand.scale.set(0.85, 1.1, 0.7);
-    hand.position.y = -dims.foreArm - 0.015;
+    const side = Math.sign(sh.position.x) || 1;
+    const slP = limbPart('Sleeve', 0.052, dims.upperArm, blackDS, side);
+    if (slP) sh.add(slP);
+    else {
+      const sleeve = new THREE.CapsuleGeometry(0.057, 0.07, 4, 12);
+      sleeve.translate(0, -0.055, 0);
+      add(sh, sleeve, black);
+    }
+    const ua = limbPart('UpperArm', 0.052, dims.upperArm, skin, side);
+    if (ua) sh.add(ua);
+    else add(sh, limbGeo(0.052, 0.046, dims.upperArm), skin);
+    const fa = limbPart('Forearm', 0.046, dims.foreArm, skin, side);
+    if (fa) el.add(fa);
+    else add(el, limbGeo(0.046, 0.039, dims.foreArm), skin);
+    const handP = scaledPart('Hand', 0.9, skin, side, false);
+    if (handP) {
+      el.add(handP);
+      handP.position.y = -dims.foreArm + 0.008;
+    } else {
+      const hand = add(el, new THREE.SphereGeometry(0.038, 10, 8), skin, false);
+      hand.scale.set(0.85, 1.1, 0.7);
+      hand.position.y = -dims.foreArm - 0.015;
+    }
   }
   // pernas: calça preta + tênis escuro
   for (const [hip, knee] of [
     [j.lHip, j.lKnee],
     [j.rHip, j.rKnee],
   ]) {
-    add(hip, limbGeo(0.08, 0.066, dims.thigh), pants);
-    add(knee, limbGeo(0.064, 0.056, dims.shin + 0.02), pants);
+    const side = Math.sign(hip.position.x) || 1;
+    const th = limbPart('Thigh', 0.08, dims.thigh, pants, side);
+    if (th) hip.add(th);
+    else add(hip, limbGeo(0.08, 0.066, dims.thigh), pants);
+    const sn = limbPart('Shin', 0.064, dims.shin + 0.02, pants, side);
+    if (sn) knee.add(sn);
+    else add(knee, limbGeo(0.064, 0.056, dims.shin + 0.02), pants);
     const f = new THREE.Group();
     f.position.y = -dims.shin;
     knee.add(f);
-    const up = new THREE.BoxGeometry(0.1, 0.06, 0.22);
-    up.translate(0, -0.025, 0.04);
-    add(f, up, shoe);
-    const so = new THREE.BoxGeometry(0.106, 0.022, 0.235);
-    so.translate(0, -0.063, 0.042);
-    add(f, so, sole);
+    const upP = scaledPart('ShoeUpper', 0.95, shoe, side);
+    if (upP) {
+      const soP = scaledPart('ShoeSole', 0.95, sole, side, false);
+      upP.position.y = soP.position.y = 0;
+      f.add(upP, soP);
+    } else {
+      const up = new THREE.BoxGeometry(0.1, 0.06, 0.22);
+      up.translate(0, -0.025, 0.04);
+      add(f, up, shoe);
+      const so = new THREE.BoxGeometry(0.106, 0.022, 0.235);
+      so.translate(0, -0.063, 0.042);
+      add(f, so, sole);
+    }
   }
 
   j.skinMats = [skin, noseMat, lidMat];
