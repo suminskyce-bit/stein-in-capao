@@ -181,7 +181,14 @@ export function buildNPC(spec) {
   }
   // cabelo
   const hs = spec.hairStyle || 'short';
-  if (hs !== 'bald') {
+  const hatted = spec.hat === 'cap' || spec.hat === 'straw' || spec.hat === 'bucket' || spec.hat === 'lifeguard';
+  const HH = hs === 'bald' ? null : part(hatted ? 'Hair_buzz' : 'Hair_' + (['long', 'ponytail', 'bun'].includes(hs) ? hs : 'short'));
+  if (HH) {
+    const hm = meshOf(HH, hair);
+    hm.scale.setScalar(hr);
+    hm.position.y = hr * 0.95;
+    j.head.add(hm);
+  } else if (hs !== 'bald') {
     const cap = meshOf(geo(`hairCap${hr}`, () => {
       const g = new THREE.SphereGeometry(hr * 1.07, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
       g.scale(0.94, 1.08, 1.03);

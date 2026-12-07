@@ -336,7 +336,21 @@ export function buildStein() {
   mouth.position.copy(onFace(0.665 * Math.PI, Math.PI / 2, 1.0));
   j.mouth = mouth;
   // cabelo castanho-claro liso
-  add(headGroup, hairGeometry(hr), hairMat);
+  const SH = part('Hair_stein');
+  if (SH) {
+    // cabelo liso com franja reta, modelado no Blender; acompanha as bochechas redondas do Stein
+    const g = SH.clone();
+    g.scale(hr, hr * (1.06 / 1.07), hr);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i);
+      if (y < 0) {
+        p.setX(i, p.getX(i) * (1.06 + (y / hr) * 0.02));
+        p.setZ(i, p.getZ(i) * 1.03);
+      }
+    }
+    add(headGroup, g, hairMat);
+  } else add(headGroup, hairGeometry(hr), hairMat);
 
   // braços: manga curta preta + braço
   for (const [sh, el] of [

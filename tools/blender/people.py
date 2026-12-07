@@ -76,11 +76,25 @@ def make(name, verts, faces, material, uvs=None, smooth=True):
     bm = bmesh.new()
     bm.from_mesh(me)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    orient_out(bm)
     bm.to_mesh(me)
     bm.free()
     for p in me.polygons:
         p.use_smooth = smooth
     return ob
+
+
+def orient_out(bm, center=None):
+    """Garante normais pra fora (o recalc às vezes vira a malha do avesso em cascas abertas e em polos fundidos)."""
+    bm.normal_update()
+    if center is None:
+        center = sum((v.co for v in bm.verts), Vector()) / max(1, len(bm.verts))
+    score = 0.0
+    for f in bm.faces:
+        score += f.normal.dot(f.calc_center_median() - center) * f.calc_area()
+    if score < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
+        bm.normal_update()
 
 
 # ------------------------------------------------------------------ tronco / quadril (anéis)
@@ -238,6 +252,7 @@ def limb(name, length, r, prof, ell=(1.0, 1.0), bulge=None, seg=14, rings=10, ma
     bm.from_mesh(ob.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    orient_out(bm)
     bm.to_mesh(ob.data)
     bm.free()
     return ob
@@ -405,34 +420,38 @@ def ear():
 
 
 # ------------------------------------------------------------------ cabeça esculpida
+def head_shape(th, ph):
+    # direção
+    x = -math.cos(ph) * math.sin(th)
+    y = math.cos(th)
+    z = math.sin(ph) * math.sin(th)
+    r = 1.0
+    front = max(0.0, z)
+    side = abs(x)
+    low = max(0.0, -y)
+    # mandíbula afina embaixo dos lados e o queixo avança
+    r -= 0.10 * low ** 1.3 * side ** 1.2
+    r += 0.05 * gauss(th, 0.80 * math.pi, 0.07 * math.pi) * gauss(ph, math.pi / 2, 0.35)
+    # bochecha / maçã do rosto
+    r += 0.035 * gauss(th, 0.57 * math.pi, 0.07 * math.pi) * (gauss(ph, math.pi / 2 - 0.62, 0.22) + gauss(ph, math.pi / 2 + 0.62, 0.22))
+    # arco das sobrancelhas e órbitas
+    r += 0.03 * gauss(th, 0.405 * math.pi, 0.035 * math.pi) * (gauss(ph, math.pi / 2 - 0.36, 0.3) + gauss(ph, math.pi / 2 + 0.36, 0.3))
+    r -= 0.02 * gauss(th, 0.47 * math.pi, 0.035 * math.pi) * (gauss(ph, math.pi / 2 - 0.36, 0.14) + gauss(ph, math.pi / 2 + 0.36, 0.14))
+    # têmporas um pouco achatadas, nuca arredondada
+    r -= 0.035 * gauss(th, 0.42 * math.pi, 0.12 * math.pi) * side ** 2 * front
+    r += 0.03 * gauss(th, 0.45 * math.pi, 0.15 * math.pi) * max(0.0, -z)
+    # topo levemente achatado
+    r -= 0.03 * max(0.0, y) ** 4
+    # pescoço: embaixo de tudo entra um pouco
+    r -= 0.06 * gauss(th, math.pi, 0.1 * math.pi)
+    return Vector((x * r * 0.93, y * r * 1.07, z * r))
+
+
+
 def head(W=40, H=26):
     """Esfera do three.js (mesma parametrização e UV) esculpida: mandíbula, queixo, maçãs, testa, nuca.
     Já vem com a escala (0.93, 1.07, 1) que o jogo usa; raio 1 (o jogo multiplica por hr)."""
-    def shape(th, ph):
-        # direção
-        x = -math.cos(ph) * math.sin(th)
-        y = math.cos(th)
-        z = math.sin(ph) * math.sin(th)
-        r = 1.0
-        front = max(0.0, z)
-        side = abs(x)
-        low = max(0.0, -y)
-        # mandíbula afina embaixo dos lados e o queixo avança
-        r -= 0.10 * low ** 1.3 * side ** 1.2
-        r += 0.05 * gauss(th, 0.80 * math.pi, 0.07 * math.pi) * gauss(ph, math.pi / 2, 0.35)
-        # bochecha / maçã do rosto
-        r += 0.035 * gauss(th, 0.57 * math.pi, 0.07 * math.pi) * (gauss(ph, math.pi / 2 - 0.62, 0.22) + gauss(ph, math.pi / 2 + 0.62, 0.22))
-        # arco das sobrancelhas e órbitas
-        r += 0.03 * gauss(th, 0.405 * math.pi, 0.035 * math.pi) * (gauss(ph, math.pi / 2 - 0.36, 0.3) + gauss(ph, math.pi / 2 + 0.36, 0.3))
-        r -= 0.02 * gauss(th, 0.47 * math.pi, 0.035 * math.pi) * (gauss(ph, math.pi / 2 - 0.36, 0.14) + gauss(ph, math.pi / 2 + 0.36, 0.14))
-        # têmporas um pouco achatadas, nuca arredondada
-        r -= 0.035 * gauss(th, 0.42 * math.pi, 0.12 * math.pi) * side ** 2 * front
-        r += 0.03 * gauss(th, 0.45 * math.pi, 0.15 * math.pi) * max(0.0, -z)
-        # topo levemente achatado
-        r -= 0.03 * max(0.0, y) ** 4
-        # pescoço: embaixo de tudo entra um pouco
-        r -= 0.06 * gauss(th, math.pi, 0.1 * math.pi)
-        return Vector((x * r * 0.93, y * r * 1.07, z * r))
+    shape = head_shape
 
     verts, faces, uvs = [], [], []
     for iy in range(H + 1):
@@ -468,9 +487,222 @@ def head(W=40, H=26):
         c = sum((v.co for v in bot), Vector()) / len(bot)
         bmesh.ops.pointmerge(bm, verts=bot, merge_co=c)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    orient_out(bm, Vector((0, 0, 0)))
     bm.to_mesh(ob.data)
     bm.free()
     return ob
+
+
+# ------------------------------------------------------------------ cabelos (raio da cabeça = 1)
+def dphi(ph):
+    """distância angular até a frente do rosto (0 = frente, pi = nuca)"""
+    d = abs((ph - math.pi / 2 + math.pi) % (2 * math.pi) - math.pi)
+    return d
+
+
+def smooth01(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def hairline(kind):
+    P = math.pi
+    if kind == 'fringe':  # franja reta até a sobrancelha (Stein)
+        return table([(0, 0.405 * P), (0.55, 0.405 * P), (0.85, 0.42 * P), (1.12, 0.52 * P), (1.32, 0.47 * P), (1.75, 0.5 * P), (2.3, 0.64 * P), (P, 0.71 * P)])
+    if kind == 'bowl':
+        return table([(0, 0.40 * P), (0.9, 0.40 * P), (1.15, 0.47 * P), (1.4, 0.5 * P), (1.8, 0.52 * P), (2.4, 0.66 * P), (P, 0.71 * P)])
+    if kind == 'covers':  # cobre as orelhas (ondulado médio)
+        return table([(0, 0.34 * P), (0.5, 0.36 * P), (0.95, 0.41 * P), (1.25, 0.5 * P), (1.5, 0.6 * P), (1.8, 0.65 * P), (2.3, 0.72 * P), (P, 0.76 * P)])
+    # curto normal: entradinhas, costeleta na frente da orelha, nuca
+    return table([(0, 0.335 * P), (0.45, 0.35 * P), (0.85, 0.40 * P), (1.08, 0.53 * P), (1.25, 0.47 * P), (1.75, 0.47 * P), (2.3, 0.62 * P), (P, 0.70 * P)])
+
+
+def hair_shell(name, kind, thick, ridge=0.012, nridge=24, zig=0.0, W=56, H=22, seed=1, lip=True):
+    """Casca de cabelo sobre a cabeça esculpida, com a borda seguindo a linha do cabelo (sem serrilhado).
+    thick(th, ph, dp) = volume em raios da cabeça. zig = pontinhas na franja (frente)."""
+    import random
+    rnd = random.Random(seed)
+    jit = [rnd.uniform(-1, 1) for _ in range(nridge + 1)]
+    hl = hairline(kind)
+    verts, faces = [], []
+    rows = H + 1 + (1 if lip else 0)
+    for ix in range(W):
+        ph = 2 * math.pi * ix / W
+        dp = dphi(ph)
+        edge = hl(dp)
+        if zig and dp < 1.05:
+            edge += zig * (1 if ix % 2 else -0.6) * (1 - dp / 1.05)
+        k = ph / (2 * math.pi) * nridge
+        i0 = int(k) % nridge
+        band = 0.5 - 0.5 * math.cos(2 * math.pi * (k - int(k)))
+        rid = ridge * band * (1 + 0.6 * jit[i0])
+        for iy in range(H + 1):
+            u = iy / H
+            th = edge * u
+            t = (thick(th, ph, dp) + rid) * (0.35 + 0.65 * smooth01(1.0, 0.7, u))
+            p = head_shape(th, ph)
+            n = Vector((p.x / 0.93, p.y / 1.07, p.z)).normalized()
+            verts.append(tuple(p + n * (0.012 + max(0.0, t))))
+        if lip:  # fecha a ponta encostando na pele
+            p = head_shape(edge + 0.004, ph)
+            n = Vector((p.x / 0.93, p.y / 1.07, p.z)).normalized()
+            verts.append(tuple(p + n * 0.006))
+    for ix in range(W):
+        ix2 = (ix + 1) % W
+        for iy in range(rows - 1):
+            a, b = ix * rows + iy, ix2 * rows + iy
+            faces.append((a, b, b + 1, a + 1))
+    ob = make(name, verts, faces, 'Hair')
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    orient_out(bm, Vector((0, 0, 0)))
+    bm.to_mesh(ob.data)
+    bm.free()
+    for poly in ob.data.polygons:
+        poly.use_smooth = True
+    return ob
+
+
+def curtain(name, th0, length, flare, wave=0.0, front_open=0.95, W=36, H=12, base=0.0, part_line=False):
+    """Cabelo comprido caindo atrás e dos lados: anel em th0 descendo 'length' (raios), aberto na frente."""
+    verts, faces = [], []
+    cols = []
+    for ix in range(W + 1):
+        dp_min = front_open
+        ph = math.pi / 2 + dp_min + (2 * math.pi - 2 * dp_min) * ix / W
+        cols.append(ph)
+    for iy in range(H + 1):
+        u = iy / H
+        for ph in cols:
+            p = head_shape(th0, ph)
+            n = Vector((p.x / 0.93, 0, p.z)).normalized()
+            out = 0.16 + base + flare * u ** 1.3 + wave * math.sin(u * 9 + ph * 3) * u
+            q = Vector((p.x, p.y, p.z)) + n * out
+            q.y -= length * u
+            verts.append((q.x, q.y, q.z))
+    for iy in range(H):
+        for ix in range(W):
+            a = iy * (W + 1) + ix
+            faces.append((a, a + 1, a + W + 2, a + W + 1))
+    ob = make(name, verts, faces, 'Hair')
+    return ob
+
+
+def metaball_hair(name, centers, res=0.03):
+    E = [{'type': 'BALL', 'co': c, 'r': r, 'stiff': 1.8} for (c, r) in centers]
+    return meta(name, E, res=res, material='Hair', decimate=0.2)
+
+
+def join_objs(name, obs):
+    bm = bmesh.new()
+    for o in obs:
+        bm.from_mesh(o.data)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for o in obs:
+        bpy.data.objects.remove(o, do_unlink=True)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    me.materials.append(mat('Hair'))
+    for p in me.polygons:
+        p.use_smooth = True
+    return ob
+
+
+def on_head(th, ph, out):
+    p = head_shape(th, ph)
+    n = Vector((p.x / 0.93, p.y / 1.07, p.z)).normalized()
+    q = p + n * out
+    return (q.x, q.y, q.z)
+
+
+def hairs():
+    import random
+    P = math.pi
+    top = lambda th: smooth01(0.55 * P, 0.1 * P, th)
+    # curto (Erik e a maioria)
+    hair_shell('Hair_short', 'short', lambda th, ph, dp: 0.07 + 0.11 * top(th) + 0.03 * smooth01(1.2, 0.2, dp) * top(th), ridge=0.014, seed=2)
+    # máquina
+    hair_shell('Hair_buzz', 'short', lambda th, ph, dp: 0.022, ridge=0.003, nridge=24, seed=3)
+    # tigelinha (Leandro)
+    hair_shell('Hair_bowl', 'bowl', lambda th, ph, dp: 0.14 + 0.06 * top(th), ridge=0.01, nridge=24, seed=4)
+    # Stein: liso, franja reta penteada pra frente, laterais retas
+    hair_shell('Hair_stein', 'fringe', lambda th, ph, dp: 0.1 + 0.12 * top(th) + 0.04 * smooth01(0.42 * P, 0.30 * P, th) * smooth01(1.0, 0.3, dp), ridge=0.016, nridge=24, zig=0.012 * P, seed=5)
+    # ondulado médio cobrindo as orelhas (+ pontas pintadas do Caletti)
+    wav = lambda th, ph, dp: 0.12 + 0.1 * top(th) + 0.03 * math.sin(th * 14 + ph * 5)
+    hair_shell('Hair_wavy', 'covers', wav, ridge=0.02, nridge=24, seed=6)
+    tips = hair_shell('HairTips_wavy', 'covers', lambda th, ph, dp: wav(th, ph, dp) + 0.012, ridge=0.02, nridge=24, seed=6)
+    # só a faixa das pontas
+    me = tips.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    dead = []
+    for f in bm.faces:
+        c = f.calc_center_median()
+        # c em Blender (x, -z, y): altura do jogo = c.z
+        if c.z > -0.05:
+            dead.append(f)
+    bmesh.ops.delete(bm, geom=dead, context='FACES')
+    bm.to_mesh(me)
+    bm.free()
+    # ondulado comprido (Giovani): casca + volume caindo atrás até o ombro, com mechas dos lados
+    def back_mass(name, wide, length, wavy, seed):
+        r = random.Random(seed)
+        E = []
+        n = 9
+        for k in range(n):
+            u = k / (n - 1)
+            y = 0.15 - length * u
+            z = -0.72 - 0.42 * min(1.0, u * 1.6)
+            sx = wide * (1 - 0.25 * u) + (r.uniform(-0.06, 0.06) if wavy else 0)
+            E.append({'type': 'ELLIPSOID', 'co': (r.uniform(-0.04, 0.04) if wavy else 0, y, z), 'r': 0.95, 'size': (sx, 0.62, 0.42), 'stiff': 2.0})
+        for sxn in (1, -1):  # mechas na frente dos ombros
+            for k in range(4):
+                u = k / 3
+                E.append({'type': 'BALL', 'co': (sxn * (0.78 + 0.05 * u), -0.35 - 0.95 * u, -0.25 - 0.15 * u + (r.uniform(-0.05, 0.05) if wavy else 0)), 'r': 0.36 - 0.04 * u, 'stiff': 2.0})
+        return meta(name, E, res=0.045, material='Hair', decimate=0.25)
+    a = hair_shell('Hair_wavyLong_a', 'covers', lambda th, ph, dp: 0.13 + 0.1 * top(th) + 0.03 * math.sin(th * 12 + ph * 4), ridge=0.02, nridge=24, seed=7)
+    b = back_mass('Hair_wavyLong_b', 0.95, 2.0, True, 7)
+    join_objs('Hair_wavyLong', [a, b])
+    # liso comprido (mulheres)
+    a = hair_shell('Hair_long_a', 'covers', lambda th, ph, dp: 0.09 + 0.06 * top(th), ridge=0.01, nridge=24, seed=8)
+    b = back_mass('Hair_long_b', 0.9, 2.5, False, 8)
+    join_objs('Hair_long', [a, b])
+    # rabo de cavalo e coque: puxado pra trás bem rente
+    rnd = random.Random(9)
+    a = hair_shell('Hair_ponytail_a', 'short', lambda th, ph, dp: 0.06 + 0.05 * top(th), ridge=0.008, nridge=24, seed=9)
+    pts = [(on_head(0.5 * P, 3 * P / 2, 0.15), 0.5)]
+    for k in range(8):
+        y = 0.05 - k * 0.2
+        pts.append(((0.0, y - 0.12, -1.16 - 0.04 * k), 0.46 - k * 0.03))
+    b = metaball_hair('Hair_ponytail_b', pts, res=0.035)
+    join_objs('Hair_ponytail', [a, b])
+    a = hair_shell('Hair_bun_a', 'short', lambda th, ph, dp: 0.06 + 0.05 * top(th), ridge=0.008, nridge=24, seed=10)
+    b = metaball_hair('Hair_bun_b', [(on_head(0.22 * P, 3 * P / 2, 0.22), 0.34), (on_head(0.18 * P, 3 * P / 2 + 0.3, 0.22), 0.2), (on_head(0.18 * P, 3 * P / 2 - 0.3, 0.22), 0.2)], res=0.035)
+    join_objs('Hair_bun', [a, b])
+    # Suminsky: laterais raspadas (degradê) e o topo cheio de cachos caindo na testa
+    a = hair_shell('Hair_curlyTop_a', 'short', lambda th, ph, dp: 0.02 + 0.03 * top(th), ridge=0.004, nridge=24, seed=11)
+    balls = []
+    for i in range(160):
+        th = 0.02 * P + 0.31 * P * math.sqrt(rnd.random())
+        ph = rnd.uniform(0, 2 * P)
+        dp = dphi(ph)
+        if th > 0.24 * P and dp > 1.2:
+            continue
+        balls.append((on_head(th, ph, 0.13 + 0.06 * rnd.random()), 0.17 + 0.05 * rnd.random()))
+    for i in range(9):  # cachos na testa
+        ph = P / 2 + (i - 4) * 0.14 + rnd.uniform(-0.04, 0.04)
+        balls.append((on_head(0.335 * P + rnd.uniform(0, 0.03) * P, ph, 0.1), 0.13 + 0.03 * rnd.random()))
+    b = metaball_hair('Hair_curlyTop_b', balls, res=0.035)
+    join_objs('Hair_curlyTop', [a, b])
+    # cacheado com degradê (menor)
+    a = hair_shell('Hair_curlyFade_a', 'short', lambda th, ph, dp: 0.02 + 0.02 * top(th), ridge=0.004, nridge=24, seed=12)
+    balls = [(on_head(0.02 * P + 0.26 * P * math.sqrt(rnd.random()), rnd.uniform(0, 2 * P), 0.1), 0.15 + 0.03 * rnd.random()) for _ in range(110)]
+    b = metaball_hair('Hair_curlyFade_b', balls, res=0.03)
+    join_objs('Hair_curlyFade', [a, b])
 
 
 def build():
@@ -481,6 +713,7 @@ def build():
     mat('Shoe', (0.15, 0.15, 0.15))
     mat('Sole', (0.95, 0.95, 0.95))
     mat('Face', (0.85, 0.62, 0.48))
+    mat('Hair', (0.25, 0.17, 0.1))
     torso('Torso', 'm')
     torso('TorsoF', 'f')
     torso('TorsoHeavy', 'h')
@@ -491,6 +724,7 @@ def build():
     nose()
     ear()
     head()
+    hairs()
 
 
 def preview(path):
@@ -556,6 +790,52 @@ def preview(path):
         bpy.data.objects[n].hide_render = False
 
 
+def preview_heads(path):
+    styles = ['stein', 'short', 'curlyTop', 'bowl', 'wavy', 'wavyLong', 'long', 'ponytail']
+    sc = bpy.context.scene
+    tmp = []
+    for i, st in enumerate(styles):
+        x = (i % 4) * 2.6 - 3.9
+        y = -(i // 4) * 3.2
+        for n in ('Head', 'Hair_' + st):
+            o = bpy.data.objects[n].copy()
+            o.data = bpy.data.objects[n].data
+            sc.collection.objects.link(o)
+            o.location = (x, 0, y)
+            o.rotation_euler = (0, 0, 0.5)
+            tmp.append(o)
+    for o in bpy.data.objects:
+        if o not in tmp and o.type == 'MESH':
+            o.hide_render = True
+    cam = bpy.data.cameras.new('c2')
+    co = bpy.data.objects.new('C2', cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    co.location = (0, -14, -1.6)
+    co.rotation_euler = (math.pi / 2, 0, 0)
+    cam.lens = 50
+    if not any(o.type == 'LIGHT' for o in bpy.data.objects):
+        for rot, en in (((0.7, 0.2, 0.6), 3.0), ((1.0, 0, -2.4), 1.0)):
+            l = bpy.data.lights.new('s', 'SUN')
+            l.energy = en
+            lo = bpy.data.objects.new('S', l)
+            lo.rotation_euler = rot
+            sc.collection.objects.link(lo)
+    w = bpy.data.worlds.new('w')
+    sc.world = w
+    w.color = (0.6, 0.65, 0.7)
+    mat('Hair').node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.12, 0.07, 0.04, 1)
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = 12
+    sc.render.resolution_x, sc.render.resolution_y = 1100, 760
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    for o in tmp:
+        bpy.data.objects.remove(o, do_unlink=True)
+    for o in bpy.data.objects:
+        o.hide_render = False
+
+
 if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     out = args[0] if args else '/tmp/people.glb'
@@ -569,3 +849,5 @@ if __name__ == '__main__':
     bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_apply=True, export_yup=True, export_materials='EXPORT', export_normals=True)
     if 'preview' in args:
         preview('/tmp/people_preview.png')
+    if 'heads' in args:
+        preview_heads('/tmp/heads.png')

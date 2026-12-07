@@ -665,12 +665,24 @@ export function buildPerson(spec) {
   j.mouth = mouth;
   // cabelo
   const hs = spec.hair?.style || 'short';
-  const hg = hairGeo(hs, hr, spec.seed || 3);
-  if (hg) {
-    const hm = add(head, hg, hairM);
-    hm.position.y = 0;
+  const HH = hs === 'bald' ? null : part('Hair_' + hs);
+  if (HH) {
+    // cabelo modelado no Blender (casca com mechas, franja, cachos...)
+    const hm = add(head, HH, hairM);
+    hm.scale.set(hr, hr * (spec.boina ? 0.88 : 1), hr);
+    const TT = spec.hair?.tips && part('HairTips_' + hs);
+    if (TT) {
+      const tm = add(head, TT, mat(spec.hair.tips, { roughness: 0.8 }), false);
+      tm.scale.copy(hm.scale);
+    } else if (spec.hair?.tips) add(head, tipsGeo(hr), mat(spec.hair.tips, { roughness: 0.8 }));
+  } else {
+    const hg = hairGeo(hs, hr, spec.seed || 3);
+    if (hg) {
+      const hm = add(head, hg, hairM);
+      hm.position.y = 0;
+    }
+    if (spec.hair?.tips) add(head, hs === 'wavy' || hs === 'wavyLong' ? wavyTipsGeo(hr, hs === 'wavyLong', spec.seed || 3) : tipsGeo(hr), mat(spec.hair.tips, { roughness: 0.8 }));
   }
-  if (spec.hair?.tips) add(head, hs === 'wavy' || hs === 'wavyLong' ? wavyTipsGeo(hr, hs === 'wavyLong', spec.seed || 3) : tipsGeo(hr), mat(spec.hair.tips, { roughness: 0.8 }));
   // barba volumosa / cavanhaque
   if (spec.beard === 'chinstrap') {
     const bm = mat(spec.beardColor || hairC, { roughness: 0.95 });

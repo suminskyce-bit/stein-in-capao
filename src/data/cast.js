@@ -105,7 +105,7 @@ export const CAST = [
   },
   {
     id: 'felipe',
-    spec: { person: true, height: 1.8, build: 'heavy', skin: '#efc5a5', hair: { style: 'wavyLong', color: '#5a3a22' }, top: 'tank', topColor: '#151515', bottom: 'shorts', bottomColor: '#111', seed: 101, smile: 1 },
+    spec: { person: true, height: 1.8, build: 'heavy', skin: '#efc5a5', hair: { style: 'ponytail', color: '#5a3a22' }, top: 'tank', topColor: '#151515', bottom: 'shorts', bottomColor: '#111', seed: 101, smile: 1 },
     at: (d, g) => S(g, 'academia', 'felipe', PI / 2),
     phases: ALL,
     dialog: () => 'felipe',

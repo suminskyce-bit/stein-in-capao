@@ -20,6 +20,20 @@ export function loadParts(url = 'models/people.glb') {
       gl.scene.traverse((o) => {
         if (!o.isMesh) return;
         const g = o.geometry.clone();
+        // o arquivo vem quantizado (inteiros normalizados): passa pra float antes de aplicar a escala do nó,
+        // senão tudo que passa de ±1 é cortado (ombros achatados, cabelo virando caixa)
+        for (const name of Object.keys(g.attributes)) {
+          const a = g.attributes[name];
+          if (a.array instanceof Float32Array && !a.normalized) continue;
+          const f = new Float32Array(a.count * a.itemSize);
+          for (let i = 0; i < a.count; i++) {
+            f[i * a.itemSize] = a.getX(i);
+            if (a.itemSize > 1) f[i * a.itemSize + 1] = a.getY(i);
+            if (a.itemSize > 2) f[i * a.itemSize + 2] = a.getZ(i);
+            if (a.itemSize > 3) f[i * a.itemSize + 3] = a.getW(i);
+          }
+          g.setAttribute(name, new THREE.BufferAttribute(f, a.itemSize));
+        }
         g.applyMatrix4(o.matrixWorld);
         g.computeBoundingSphere();
         PARTS[o.name] = g;

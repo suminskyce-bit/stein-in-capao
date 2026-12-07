@@ -22,12 +22,16 @@ export default async ({ page, S, shot, wait }) => {
       g.mode = 'cutscene';
       g.npcs.hideAll([]);
       g.player.group.visible = false;
-      g.erik.group.visible = false;
+      g.comp.erik.group.visible = false;
+      // Erik e Stein longe da cabine de foto (o Erik segue o Stein e ficava encavalado com o retratado)
+      g.comp.erik.scripted = true;
+      g.comp.erik.place(400, 400, 0);
+      if (id !== 'stein') g.player.place(420, 420, 0);
       for (const d of ['whisky', 'jhonny', 'cadela', 'monster']) g.comp[d].setVisible(false);
       const x = 12, z = 30;
       let h = 1.6, dist = 1.6;
       if (id === 'stein') { g.player.place(x, z, -Math.PI / 2 + 0.4); g.player.group.visible = true; h = 1.3; dist = 1.3; }
-      else if (id === 'erik') { g.erik.scripted = true; g.erik.place(x, z, -Math.PI / 2 + 0.4); g.erik.group.visible = true; }
+      else if (id === 'erik') { g.comp.erik.scripted = true; g.comp.erik.place(x, z, -Math.PI / 2 + 0.4); g.comp.erik.group.visible = true; }
       else if (['whisky', 'jhonny', 'cadela', 'monster'].includes(id)) {
         const d = g.comp[id];
         d.setVisible(true); d.scripted = true; d.forcePose = 'sit'; d.place(x, z, -Math.PI / 2 + 0.5); h = id === 'monster' ? 3 : close ? 0.27 : 0.35; dist = id === 'monster' ? 9 : close ? 0.3 : 1.2;
