@@ -64,6 +64,10 @@ describe('Fases', () => {
     bus.emit('spot:done', { spot: 'praca' });
     expect(done).toBe(false);
     bus.emit('spot:done', { spot: 'areia1' });
+    // depois do show na areia vem a noite das camisas do Giovani
+    expect(done).toBe(false);
+    expect(pm.current().id).toBe('camisas');
+    bus.emit('story', { id: 'camisas' });
     expect(done).toBe(true);
   });
 
@@ -116,7 +120,7 @@ describe('Fases', () => {
     expect(done).toBe(true);
   });
 
-  it('último dia exige a briga e a Volta Final completa antes do destino', () => {
+  it('último dia exige a briga e o HB20 estacionado no show na praia antes do destino', () => {
     const bus = new EventBus();
     const state = createRunState();
     const c = ctx(state, { player: { inCar: true } });
@@ -131,11 +135,12 @@ describe('Fases', () => {
     state.flags.voltaFinal = true;
     bus.emit('tick', {});
     bus.emit('tick', {});
-    expect(pm.current().id).toBe('volta');
+    expect(pm.current().id).toBe('show');
     bus.emit('final:trigger', {});
     expect(pm.done.destino).toBeFalsy();
-    for (let i = 0; i < 4; i++) bus.emit('checkpoint', { i });
     bus.emit('car:parked', { spot: 'honra' });
+    expect(pm.done.show).toBeFalsy();
+    bus.emit('car:parked', { spot: 'show' });
     bus.emit('final:trigger', {});
     expect(pm.finished).toBe(true);
   });
