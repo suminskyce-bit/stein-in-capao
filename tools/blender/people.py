@@ -517,7 +517,7 @@ def hairline(kind):
     return table([(0, 0.335 * P), (0.45, 0.35 * P), (0.85, 0.40 * P), (1.08, 0.53 * P), (1.25, 0.47 * P), (1.75, 0.47 * P), (2.3, 0.62 * P), (P, 0.70 * P)])
 
 
-def hair_shell(name, kind, thick, ridge=0.012, nridge=24, zig=0.0, W=56, H=22, seed=1, lip=True):
+def hair_shell(name, kind, thick, ridge=0.012, nridge=24, zig=0.0, W=56, H=22, seed=1, lip=True, edge_fn=None):
     """Casca de cabelo sobre a cabeça esculpida, com a borda seguindo a linha do cabelo (sem serrilhado).
     thick(th, ph, dp) = volume em raios da cabeça. zig = pontinhas na franja (frente)."""
     import random
@@ -529,7 +529,7 @@ def hair_shell(name, kind, thick, ridge=0.012, nridge=24, zig=0.0, W=56, H=22, s
     for ix in range(W):
         ph = 2 * math.pi * ix / W
         dp = dphi(ph)
-        edge = hl(dp)
+        edge = edge_fn(ph, dp) if edge_fn else hl(dp)
         if zig and dp < 1.05:
             edge += zig * (1 if ix % 2 else -0.6) * (1 - dp / 1.05)
         k = ph / (2 * math.pi) * nridge
@@ -698,6 +698,16 @@ def hairs():
         balls.append((on_head(0.335 * P + rnd.uniform(0, 0.03) * P, ph, 0.1), 0.13 + 0.03 * rnd.random()))
     b = metaball_hair('Hair_curlyTop_b', balls, res=0.035)
     join_objs('Hair_curlyTop', [a, b])
+    # Gacki: liso, jogado pra um lado (franja diagonal caindo sobre um olho)
+    base_hl = hairline('short')
+
+    def sweep_edge(ph, dp):
+        e = base_hl(dp)
+        if dp < 1.0:
+            side = math.cos(ph)  # -1/+1 = lados da testa
+            e += (0.07 * P) * max(0.0, -side) * (1 - dp)  # cai mais de um lado
+        return e
+    hair_shell('Hair_sweep', 'short', lambda th, ph, dp: 0.08 + 0.12 * top(th) + 0.05 * max(0.0, math.cos(ph + 0.4)) * top(th), ridge=0.014, zig=0.006 * P, seed=13, edge_fn=sweep_edge)
     # cacheado com degradê (menor)
     a = hair_shell('Hair_curlyFade_a', 'short', lambda th, ph, dp: 0.02 + 0.02 * top(th), ridge=0.004, nridge=24, seed=12)
     balls = [(on_head(0.02 * P + 0.26 * P * math.sqrt(rnd.random()), rnd.uniform(0, 2 * P), 0.1), 0.15 + 0.03 * rnd.random()) for _ in range(110)]

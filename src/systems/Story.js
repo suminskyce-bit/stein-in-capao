@@ -149,6 +149,16 @@ export class Story {
       if (!p || !sameRoom(p)) return focus ? focus.clone() : me();
       return p;
     };
+    // troca estilo GTA: se um protagonista que fala ficou longe, ele "chega" pra conversa
+    const here = me();
+    for (const who of new Set(lines.map((l) => l[0]))) {
+      const ent = who === 'erik' ? g.erik : who === 'stein' && g.ctrl !== 'stein' ? g.player : null;
+      if (!ent || ent.scripted || (who === 'stein' && g.player.inCar) || (who === 'erik' && !g.comp?.erikJoined)) continue;
+      if (Math.hypot(ent.pos.x - here.x, ent.pos.z - here.z) > 18 && !g.place) {
+        ent.place(here.x + 1.3, here.z + 1.1, ent.heading);
+        if (g.comp?.stay) g.comp.stay[who] = false;
+      }
+    }
     const steps = lines.map((l, i) => {
       const [who, text] = l;
       return {

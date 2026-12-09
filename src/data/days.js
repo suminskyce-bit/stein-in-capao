@@ -1,3 +1,4 @@
+import { rodoviariaArrival } from './chapters.js';
 import * as THREE from 'three';
 import { PLACES, X, ALLEYS } from '../world/layout.js';
 import { BUS_STOP } from './phases.js';
@@ -416,27 +417,11 @@ async function day3(g, S) {
   const f = g.state.flags;
   const E = g.erik;
   const P = g.player;
-  // ------------------------------------------------ o Erik chega
+  // ------------------------------------------------ o Erik chega de ônibus na rodoviária (com Alexander e Gacki)
   if (!f.erikJoined) {
-    E.scripted = true;
-    E.group.visible = true;
-    E.place(BUS_STOP.x + 0.6, BUS_STOP.z, Math.PI / 2);
-    g.hud.toast('📱', 'ERIK', 'Cheguei!! Tô na parada de ônibus da Av. Paraguassú. Vem me buscar, alemão!');
-    await S.reach(() => BUS_STOP, 4.2);
-    await S.scene([
-      ['erik', 'ALEMÃÃÃO! Olha ele! Tu encolheu ou foi a mala que cresceu?'],
-      ['stein', 'Erik! Eu tô no auge, tu que tá longe. Bem-vindo a Capão, a cidade que já é minha.'],
-      ['erik', 'Tua? Ontem tu me mandou áudio de 4 minutos chorando porque a Brigada te deu advertência.'],
-      ['stein', 'Era um áudio motivacional. Com chuva de fundo.'],
-      ['erik', 'Bah. Mas ó: a aposta tá de pé. A CASA DO MEDO. Quem sair primeiro paga o xis. Tem R$ 200 de prêmio pra quem escapar!'],
-      ['stein', 'Claro, claro. Depois a gente vê isso. Depois de nunca.'],
-    ]);
-    f.erikJoined = true;
-    f.erikArrived = true;
-    E.scripted = false;
-    g.addRel('erik', 3);
+    await rodoviariaArrival(g, S);
     S.done('erikJoined');
-    g.hud.alert('🧢 O ERIK ENTROU NA PARTY!', 'Aperte [C] para jogar com o Erik (e com o Whisky). O Erik faz coisas que o Stein não consegue.', 'info', 7);
+    g.hud.alert('🧢 O ERIK ENTROU NA PARTY!', 'Segure [C] (ou Tab) pra abrir a troca de personagem e jogar com o Erik ou o Whisky.', 'info', 7);
   } else S.done('erikJoined');
   // ------------------------------------------------ Casa do Medo
   while (!f.escapeDone) {

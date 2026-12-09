@@ -6,6 +6,29 @@ const pick = (g, arr) => arr[Math.floor((g.state.playTime * 7 + g.state.phase) %
 const today = (g, k) => !!F(g)[`${k}_d${D(g)}`];
 
 export const DIALOGUES2 = {
+  // --------------------------------------------------------- ALEXANDER E GACKI (os perdidos da rodoviária)
+  perdido: {
+    start: 'a',
+    nodes: {
+      a: {
+        who: 'alexander',
+        text: (g) => pick(g, ['Ainda faltam umas horas pro ônibus de Alvorada. O Gacki já contou os azulejos duas vezes.', 'Capão é bonito, hein? Pena que não é Alvorada.', 'Se tu ver um ônibus escrito ALVORADA, grita.']),
+        choices: [
+          { t: 'Querem um coco enquanto esperam?', next: 'coco' },
+          { t: 'Qualquer coisa me chamem no celular.', next: 'cel' },
+          { t: 'Boa viagem, guris!', end: true },
+        ],
+      },
+      coco: { who: 'gacki', text: 'Coco. Pra mim. Num banco de rodoviária. ...Tá, eu aceito. Mas não vou sorrir.', rel: { gacki: 2 }, end: true },
+      cel: { who: 'alexander', text: 'Pode deixar! Se der ruim, tu é o primeiro que eu chamo. Do jeito que o Gacki é pé-frio...', rel: { alexander: 1 }, end: true },
+    },
+  },
+  jv: {
+    start: 'a',
+    nodes: {
+      a: { who: 'jv', text: (g) => pick(g, ['JNV na área: João, Navio e Vitor. Eu sou o V... de Vitor. Me chamam de JV.', 'Tu já remou no mar de Capão com bandeira amarela? Não? Então tu não conhece Capão.']), end: true },
+    },
+  },
   // --------------------------------------------------------------- SUMINSKY
   suminsky: {
     start: (g) => (D(g) === 2 && !F(g).whiskyCaught ? 'cedo' : 'menu'),

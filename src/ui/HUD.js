@@ -312,10 +312,14 @@ export class HUD {
     const w = Math.floor(s.wanted || 0);
     set(this.tWant, w ? '🚨 ' + '★'.repeat(w) + '☆'.repeat(5 - w) : '');
     this.tWant.classList.toggle('hidden', !w);
-    const used = !!s.flags['special' + s.phase];
-    set(this.tSp, g.slowmo > 0 ? `⚡ 2x! ${Math.ceil(g.slowmo)}s` : used ? '⚡ usado' : '⚡ 2x [X]');
-    this.tSp.classList.toggle('off', used && g.slowmo <= 0);
-    set(this.tWho, { stein: '😎 Stein', erik: '🧢 Erik', whisky: '🐶 Whisky' }[g.ctrl] + ((g.switchPool ? g.switchPool().length : g.comp?.available().length) > 1 ? ' [C]' : ''));
+    // especial do personagem atual: usos restantes (2 no jogo) e contagem quando ativo
+    const SP = g.specials;
+    const icon = { stein: '⚡', erik: '🛡️', whisky: '👹' }[g.ctrl] || '⚡';
+    const left = SP ? SP.uses() : 0;
+    const on = SP ? SP.active() : g.slowmo > 0;
+    set(this.tSp, on ? `${icon} ${Math.ceil(SP ? SP.remaining() : g.slowmo)}s` : `${icon} ${left}/2 [X]`);
+    this.tSp.classList.toggle('off', !on && left <= 0);
+    set(this.tWho, ({ stein: '😎 Stein', erik: '🧢 Erik', whisky: g.specials?.monsterT > 0 ? '👹 Fera' : '🐶 Whisky' }[g.ctrl]) + ((g.switchPool ? g.switchPool().length : g.comp?.available().length) > 1 ? ' [C]' : ''));
     const un = g.phone ? g.phone.unreadTotal() : 0;
     set(this.tPhone, un ? String(un) : '');
     this.tPhone.parentElement.classList.toggle('new', !!un);

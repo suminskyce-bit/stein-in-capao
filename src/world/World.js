@@ -404,15 +404,19 @@ export class World {
       // skyline ao fundo
       for (let zz = a + 25; zz < b - 40; zz += 18 + r() * 10) {
         const st = ['vidroAzul', 'branco', 'cinza', 'bege', 'verde'][Math.floor(r() * 5)];
-        this.addBuilding(mb, -112 - r() * 30, -92 + r() * 4, zz, zz + 12 + r() * 6, st, 8 + Math.floor(r() * 10), { noCollide: true, noBalcony: true });
+        const x0 = -112 - r() * 30;
+        const x1 = -92 + r() * 4;
+        if (zz + 18 > -50 && zz < 50) continue; // caminho da rodoviária
+        this.addBuilding(mb, x0, x1, zz, zz + 12 + r() * 6, st, 8 + Math.floor(r() * 10), { noCollide: true, noBalcony: true });
       }
     }
     for (let zz = -420; zz < 420; zz += 22) {
+      if (zz + 16 > -60 && zz < 60) continue; // ali agora fica a rodoviária
       const st = ['vidroAzul', 'branco', 'cinza', 'bege'][Math.floor(r() * 4)];
       this.addBuilding(mb, -190, -160, zz, zz + 16, st, 10 + Math.floor(r() * 12), { noCollide: true, noBalcony: true, noShops: true });
     }
-    // fim das transversais
-    for (const c of CROSS) this.colliders.addBox(CROSS_WEST - 1, c.z, 1, CROSS_HALF + 2, 0, MASK.ALL, 'fimRua');
+    // fim das transversais (a Av. Paraguassú segue até a rodoviária)
+    for (const c of CROSS) if (c.z !== 0) this.colliders.addBox(CROSS_WEST - 1, c.z, 1, CROSS_HALF + 2, 0, MASK.ALL, 'fimRua');
   }
 
   buildConstruction(mb, z0, z1) {

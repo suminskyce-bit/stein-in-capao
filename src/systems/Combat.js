@@ -331,6 +331,11 @@ export class Combat {
 
   hurtPlayer(dmg, fromX, fromZ) {
     const g = this.g;
+    if (g.specials?.tankT > 0 && g.ctrl === 'erik') {
+      // especial do Erik: Tanque (não toma dano normal)
+      g.hud.floater(this.playerAvatar().headPoint(), 'TANQUE!', '#ffd166');
+      return;
+    }
     if (this.dodgeT > 0) {
       g.hud.floater(this.playerAvatar().headPoint(), 'ESQUIVOU!', '#7bdff2');
       return;

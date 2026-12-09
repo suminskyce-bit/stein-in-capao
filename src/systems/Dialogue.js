@@ -38,6 +38,7 @@ export class Dialogue {
     if (o.fx) g.applyFx(o.fx);
     if (o.soc) for (const [k, v] of Object.entries(o.soc)) g.state.social[k] = Math.max(-3, (g.state.social[k] || 0) + v);
     if (o.set) Object.assign(g.state.flags, o.set);
+    if (o.rel) for (const [k, v] of Object.entries(o.rel)) g.addRel(k, v);
     if (o.tag === 'pos') g.state.social.positive++;
     if (o.tag === 'neg') g.state.social.negative++;
     if (o.quiz) g.quizScore++;

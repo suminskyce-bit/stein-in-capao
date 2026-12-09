@@ -11,6 +11,9 @@ const ALL = [1, 2, 3, 4, 5, 6];
 
 export const CAST_SPEAKERS = {
   erik: { name: 'Erik', color: '#7bdff2', emoji: '🧢' },
+  alexander: { name: 'Alexander', color: '#f4a261', emoji: '🎒' },
+  gacki: { name: 'Gacki', color: '#adb5bd', emoji: '😒' },
+  jv: { name: 'JV (equipe JNV)', color: '#48cae4', emoji: '🚣' },
   suminsky: { name: 'Eduardo Suminsky (CEO)', color: '#2fbf71', emoji: '💼' },
   renan: { name: 'Renan', color: '#ffe066', emoji: '😏' },
   renanBoss: { name: 'RENAN DO PESADELO', color: '#ff3d3d', emoji: '👹' },
@@ -62,8 +65,32 @@ export const CAST = [
     dialog: () => 'renan',
   },
   {
+    id: 'alexander',
+    // pele clara, cabelo castanho, óculos, camiseta de banda (referência do documento)
+    spec: { person: true, height: 1.74, skin: '#efcdb5', hair: { style: 'short', color: '#3a2618' }, glasses: true, brow: '#3a2618', eye: '#4a3020', top: 'tee', topColor: '#141414', bottom: 'pants', bottomColor: '#2e3f63', seed: 71, smile: 1 },
+    at: () => ({ x: -183.1, z: 21, h: Math.PI / 2, pose: 'sit', seat: 0.62 }),
+    phases: [3],
+    dialog: () => 'perdido',
+  },
+  {
+    id: 'gacki',
+    // branco, magro, cabelo preto jogado pro lado, cara emburrada, da altura do Stein
+    spec: { person: true, height: 1.52, build: 'slim', skin: '#f1d2bd', hair: { style: 'sweep', color: '#121212' }, brow: '#121212', browTilt: 1.3, smile: -0.4, eye: '#3b2a1e', top: 'hoodie', topColor: '#3d4148', bottom: 'pants', bottomColor: '#1b1b1b', seed: 72 },
+    at: () => ({ x: -183.1, z: 22, h: Math.PI / 2, pose: 'sit', seat: 0.62 }),
+    phases: [3],
+    dialog: () => 'perdido',
+  },
+  {
+    id: 'jv',
+    // moreno, óculos redondos, cabelo crespo curto, camiseta preta e corrente com crucifixo
+    spec: { person: true, height: 1.76, skin: '#6b432b', hair: { style: 'curlyFade', color: '#0f0b08' }, glasses: true, brow: '#120c08', eye: '#2a1a10', top: 'tee', topColor: '#121212', bottom: 'shorts', bottomColor: '#24324f', chain: '#c9ccd1', seed: 73, smile: 1.3 },
+    at: () => ({ x: 70, z: -40, h: -Math.PI / 2 }),
+    phases: [],
+    dialog: () => 'jv',
+  },
+  {
     id: 'giovani',
-    spec: { person: true, height: 1.8, skin: '#d9a684', hair: { style: 'wavyLong', color: '#141210' }, beard: 'full', beardColor: '#141414', top: 'tee', topColor: '#1f2d55', bottom: 'pants', bottomColor: '#222', seed: 41 },
+    spec: { person: true, height: 1.8, skin: '#d9a684', hair: { style: 'wavy', color: '#141210' }, beard: 'full', beardColor: '#141414', top: 'tee', topColor: '#1f2d55', bottom: 'pants', bottomColor: '#222', seed: 41 },
     at: () => ({ x: -55, z: 128.5, h: PI / 2 }),
     phases: [5, 6],
     dialog: () => 'giovani',

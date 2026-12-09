@@ -14,6 +14,7 @@ export class Companions {
   constructor(g) {
     this.g = g;
     const sc = g.scene;
+    this.stay = {}; // quem ficou pra trás numa troca estilo GTA (não segue)
     this.erik = new Stein(sc, buildPerson(ERIK_SPEC), { height: 1.74, name: 'erik' });
     this.erik.group.visible = false;
     this.erik.inCar = false;
@@ -60,8 +61,12 @@ export class Companions {
     // --------------------------------------------------------------- Erik
     const E = this.erik;
     if (this.erikJoined || E.scripted) {
-      E.group.visible = !P.inCar || ctrl === 'erik' || E.scripted;
-      if (P.inCar && ctrl !== 'erik' && !E.scripted) {
+      const stayE = this.stay.erik && ctrl !== 'erik' && !E.scripted;
+      E.group.visible = !P.inCar || ctrl === 'erik' || E.scripted || stayE;
+      if (stayE) {
+        // ficou pra trás (troca estilo GTA): parado onde o jogador deixou
+        E.speed = damp(E.speed, 0, 8, dt);
+      } else if (P.inCar && ctrl !== 'erik' && !E.scripted) {
         E.pos.copy(g.car.pos);
       } else if (ctrl === 'stein' && playing && !E.scripted && !g.combat.fight) {
         this.follow(E, P.pos, P.heading, 1.6, 1.15, dt);
@@ -71,7 +76,10 @@ export class Companions {
       if (ctrl !== 'erik') E.update(dt, { guard: !!g.combat.fight });
     } else E.group.visible = false;
     // ------------------------------------------------------- Stein seguindo
-    if (ctrl === 'erik' && playing && !P.inCar && !g.combat.fight && !P.scripted) {
+    if (ctrl !== 'stein' && this.stay.stein && !P.inCar && !P.scripted) {
+      P.speed = damp(P.speed, 0, 8, dt);
+      P.update(dt, {});
+    } else if (ctrl === 'erik' && playing && !P.inCar && !g.combat.fight && !P.scripted) {
       this.follow(P, E.pos, E.heading, 1.6, -1.15, dt);
     }
     // -------------------------------------------------------------- Whisky
@@ -85,6 +93,9 @@ export class Companions {
         W.mode = 'shoulder';
         W.shoulderOf = P;
         P.shoulderY = 1.22;
+      } else if (this.stay.whisky) {
+        W.mode = 'follow';
+        W.speed = damp(W.speed, 0, 8, wdt);
       } else {
         W.mode = 'follow';
         const lead = ctrl === 'erik' ? E : P;

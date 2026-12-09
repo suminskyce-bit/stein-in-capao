@@ -32,9 +32,12 @@ import { buildHints, DIALOGUES } from '../data/dialogues.js';
 import { DIALOGUES2 } from '../data/dialogues2.js';
 import { stepClock, resetDay, sunStrength, fmtHour, isParty, DAY_END } from '../systems/Clock.js';
 import { Places } from '../world/Places.js';
+import { Rodoviaria, RODO } from '../world/Rodoviaria.js';
 import { Story } from '../systems/Story.js';
 import { Combat } from '../systems/Combat.js';
 import { Companions } from '../systems/Companions.js';
+import { Specials } from '../systems/Specials.js';
+import { Switcher } from '../systems/Switcher.js';
 import { Phone } from '../ui/Phone.js';
 import { MiniGames2 } from '../ui/Minigames2.js';
 import { DAY_SCRIPTS, dayIntro } from '../data/days.js';
@@ -101,6 +104,7 @@ export class Game {
     return this.comp.whiskyWith;
   }
   ctrlEnt() {
+    if (this.ctrl === 'whisky' && this.specials?.monsterT > 0) return this.comp.monster;
     return this.ctrl === 'erik' ? this.comp.erik : this.ctrl === 'whisky' ? this.comp.whisky : this.player;
   }
   ctrlPos() {
@@ -142,9 +146,10 @@ export class Game {
   }
   /** Com quem dá pra trocar agora (dentro de um lugar, só quem está no mesmo cômodo). */
   switchPool() {
-    const list = this.comp.available();
-    if (!this.place) return list;
     const ent = { stein: this.player, erik: this.comp.erik, whisky: this.comp.whisky };
+    // quem está preso numa cena da história (scripted) não pode ser escolhido
+    const list = this.comp.available().filter((id) => id === this.ctrl || !ent[id]?.scripted);
+    if (!this.place) return list;
     return list.filter((id) => {
       const e = ent[id];
       const r = e && this.places.roomAt(e.pos.x, e.pos.z);
@@ -238,8 +243,11 @@ export class Game {
     this.player.inCar = false;
     this.state = createRunState();
     this.npcs = new NPCManager(this);
+    this.rodoviaria = new Rodoviaria(this);
     this.traffic = new Traffic(this);
     this.comp = new Companions(this);
+    this.specials = new Specials(this);
+    this.switcher = new Switcher(this);
     this.comp.placeJhonny();
     this.models = new ModelLib(this);
     this.models.init();
@@ -1482,7 +1490,7 @@ export class Game {
       this.slowmo -= dt;
       if (this.slowmo <= 0) {
         this.slowEl.classList.add('hidden');
-        this.hud?.alert('⚡ Especial acabou', 'Volta amanhã.', 'info', 1.5);
+        this.hud?.alert('⚡ Especial acabou', `Restam ${this.specials?.uses('stein') ?? 0} uso(s) no jogo.`, 'info', 1.5);
       }
     }
     this.wdt = dt * (this.slowmo > 0 && this.mode === 'play' ? 0.4 : 1);
@@ -1511,7 +1519,9 @@ export class Game {
       this.camera.position.set(-24 + Math.abs(a) * 6, 8 + a * 2, a * 26);
       this.camera.lookAt(14, 3.5, a * 6);
     }
-    if (m === 'play') this.updatePlay(dt);
+    this.switcher?.update(dt);
+    this.specials?.update(dt);
+    if (this.mode === 'play') this.updatePlay(dt);
     else if (m === 'dialog') {
       this.dialogUI.update(dt, input);
       this.updateCamera(dt, false);
@@ -1537,6 +1547,7 @@ export class Game {
     }
     if (m !== 'paused' && m !== 'menu') this.comp.update(dt, this.wdt);
     this.places.update(dt, this.t);
+    this.rodoviaria?.update(dt);
     // animações sempre vivas
     if (m !== 'paused') {
       const s = this.state;
@@ -1610,6 +1621,12 @@ export class Game {
 
   updateCamera(dt, allowInput = true) {
     if (this.freezeCam) return; // câmera parada (usada nos testes/fotos)
+    if (this.camOverride) {
+      // transição da troca de personagem (câmera pelo céu)
+      this.camera.position.copy(this.camOverride.pos);
+      this.camera.lookAt(this.camOverride.look);
+      return;
+    }
     const input = this.input;
     const sens = this.meta.settings.sensitivity;
     const fpNow = this.isFirstPerson();
@@ -1670,8 +1687,9 @@ export class Game {
         this.camera.lookAt(eye.clone().add(look));
         return;
       }
-      target = E.pos.clone().setY(tall - (E.sink || 0));
-      dist = this.ctrl === 'whisky' ? Math.min(this.camDist, 3.0) : this.place ? Math.min(this.camDist, 4.2) : this.camDist;
+      const fera = this.ctrl === 'whisky' && this.specials?.monsterT > 0;
+      target = E.pos.clone().setY(fera ? 3.2 : tall - (E.sink || 0));
+      dist = fera ? Math.max(9, this.camDist) : this.ctrl === 'whisky' ? Math.min(this.camDist, 3.0) : this.place ? Math.min(this.camDist, 4.2) : this.camDist;
     }
     const dir = new THREE.Vector3(Math.sin(this.camYaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(this.camYaw) * Math.cos(pitch));
     // colisão da câmera com os prédios
@@ -1811,7 +1829,7 @@ export class Game {
       this.phone.openPhone();
       return;
     }
-    if (input.hit('KeyC') && !this.combat.fight) this.cycleCtrl();
+    // [C] (toque/segurar) e [G] ficam com a troca estilo GTA (systems/Switcher.js)
     if (input.hit('KeyX')) this.activateSpecial();
     if (input.hit('KeyF') && this.ctrl !== 'whisky') this.combat.tryPunch();
     if (this.ctrl !== 'stein') return this.updateOther(dt);
@@ -2014,24 +2032,9 @@ export class Game {
     return (this.state.flags.kombiUntil || 0) >= this.state.phase;
   }
 
-  /** Especial "Acelera a velocidade e deixa no 2x": uma vez por dia, o mundo desacelera. */
+  /** Especial do personagem atual (2 usos cada no jogo inteiro) — systems/Specials.js. */
   activateSpecial() {
-    const f = this.state.flags;
-    const k = 'special' + this.state.phase;
-    if (this.ctrl !== 'stein') {
-      this.hud.alert('⚡ Só o Stein tem o especial', 'Troque pro Stein com [C].', 'info', 2);
-      return;
-    }
-    if (f[k]) {
-      this.hud.alert('⚡ Especial já usado hoje', 'Ele recarrega amanhã (uma vez por dia).', 'danger', 2.5);
-      return;
-    }
-    f[k] = true;
-    this.slowmo = 7;
-    this.slowEl.classList.remove('hidden');
-    this.audio.sfx('slowmo');
-    this.bubbles.say('stein', 'ACELERA A VELOCIDADE E DEIXA NO 2x!', 2.4, 'stein');
-    this.bus.emit('special', {});
+    return this.specials.activate();
   }
 
   /** Controle do Erik ou do Whisky. */

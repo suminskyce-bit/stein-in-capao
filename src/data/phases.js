@@ -59,7 +59,7 @@ export const PHASES = [
     subtitle: 'Sol a pino, o Erik chegando e uma aposta que dá medo.',
     hour: '08:00',
     objectives: [
-      { id: 'erik', text: 'Busque o Erik na parada de ônibus da Av. Paraguassú', ...story('erikJoined'), marker: () => BUS_STOP },
+      { id: 'erik', text: 'Busque o Erik na RODOVIÁRIA (fim da Av. Paraguassú, oeste)', ...story('erikJoined'), marker: () => ({ x: -180.5, z: 6 }) },
       { id: 'picoles', text: 'Entregue 3 picolés da Tia Cleusa antes que derretam ({p}/{t})', type: 'event', event: 'delivery', target: 3, marker: (g) => g.deliveryMarker() },
       { id: 'agua', text: 'Hidrate-se: beba 2 águas ou cocos ({p}/{t})', type: 'event', event: 'item', match: (p) => p.kind === 'water' || p.kind === 'coco', target: 2 },
       { id: 'medo', text: 'A aposta: leve o Erik até a CASA DO MEDO (escape room)', ...story('escapeDone'), marker: (g) => (g.state.flags.erikJoined ? door('medo')() : null) },

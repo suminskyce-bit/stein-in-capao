@@ -19,6 +19,10 @@ export const CONTACTS = {
   manu: { name: 'Manu', emoji: '🌺' },
   bianca: { name: 'Bianca', emoji: '📱' },
   ronaldao: { name: 'Ronaldão', emoji: '🛟' },
+  alexander: { name: 'Alexander (perdido)', emoji: '🎒' },
+  gacki: { name: 'Gacki', emoji: '😒' },
+  jv: { name: 'JV (JNV)', emoji: '🚣' },
+  holfaker: { name: 'Holfaker', emoji: '🥊' },
   desconhecido: { name: 'Número desconhecido', emoji: '❓' },
 };
 
