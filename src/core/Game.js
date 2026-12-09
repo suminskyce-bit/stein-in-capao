@@ -50,7 +50,7 @@ import { ModelLib } from '../entities/ModelLib.js';
 Object.assign(DIALOGUES, DIALOGUES2);
 
 // sala → estabelecimento (porta na rua)
-const ROOM_PLACE = { lobby: 'concolores', devs: 'concolores', ceo: 'concolores', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', escape: 'medo', boate: 'boate', delegacia: 'delegacia' };
+const ROOM_PLACE = { lobby: 'concolores', devs: 'concolores', ceo: 'concolores', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', escape: 'medo', boate: 'boate', delegacia: 'delegacia', rival: null };
 const PLACE_ROOM = { concolores: 'lobby', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', boate: 'boate', delegacia: 'delegacia' };
 
 const DELIVERY_ORDER = ['zuleica', 'lauro', 'tati'];
@@ -1329,8 +1329,9 @@ export class Game {
     if (!R) return;
     const pid = ROOM_PLACE[R.id];
     const P = PLACES[pid];
-    const x = -38.3;
-    const z = P.door;
+    // salas sem fachada própria (ex.: loja rival, porta dos fundos no beco) saem num ponto definido
+    const x = R.exitTo ? R.exitTo.x : -38.3;
+    const z = R.exitTo ? R.exitTo.z : P.door;
     const ent = this.ctrlEnt();
     ent.place(x, z, Math.PI / 2);
     if (ent !== this.player) this.player.place(x - 0.3, z + 1, Math.PI / 2);
@@ -1548,6 +1549,7 @@ export class Game {
     if (m !== 'paused' && m !== 'menu') this.comp.update(dt, this.wdt);
     this.places.update(dt, this.t);
     this.rodoviaria?.update(dt);
+    if (this.place?.dimHemi != null) this.world.sky.hemi.intensity = this.place.dimHemi;
     // animações sempre vivas
     if (m !== 'paused') {
       const s = this.state;

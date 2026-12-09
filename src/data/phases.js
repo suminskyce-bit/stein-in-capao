@@ -47,6 +47,7 @@ export const PHASES = [
       { id: 'whisky', text: 'O WHISKY FUGIU! Persiga o chihuahua por Capão e agarre ele [E]', ...story('whiskyCaught'), marker: (g) => (g.whisky.visible ? g.whisky.pos : null) },
       { id: 'devolver', text: 'Leve o Whisky de volta pro Suminsky (sala do CEO)', ...story('whiskyReturned'), marker: (g) => (g.place ? g.places.rooms.lobby.spots.elevator : door('concolores')()) },
       { id: 'shows', text: 'Paredão na AREIA: desça de carro pela rampa e faça um show num ponto ♪ da praia', type: 'event', event: 'spot:done', match: (p) => /^areia/.test(p.spot), marker: (g) => g.nextSandSpot() },
+      { id: 'camisas', text: '🌙 21h: as camisas do Giovani — encontre ele no teu HB20 (dá pra esperar a noite pelo celular)', ...story('camisas'), night: true },
     ],
     outro: [
       ['stein', 'Primeiro dia de trabalho: achei um cachorro, conheci um CEO e tremi a orla inteira.'],

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { X, PLACES, ALLEYS } from './layout.js';
 import { MASK } from './Colliders.js';
 import { makeCanvas, toTexture, signTexture, facadeTexture, FACADE_STYLES } from './textures.js';
@@ -655,6 +657,45 @@ export class Places {
       R.spots.cell = R.at(-3, 0);
       R.spots.guard = R.at(2, 0);
       R.spawn = { x: R.ox - 3, z: R.oz, h: Math.PI / 2 };
+    }
+    {
+      // loja rival de camisas (missão do Giovani): móveis modelados no Blender (tools/blender/loja_rival.py)
+      const R = this.room('rival', i++, 14, 10, 3.4, { floor: std('#bdb6aa'), wall: std('#dcd6cb'), lightColor: '#7f95d6', lightI: 18 });
+      R.targets = {};
+      R.dimHemi = 0.05; // loja fechada de noite: só a luz da rua e a lanterna do vigia
+      if (typeof window !== 'undefined') {
+        const ld = new GLTFLoader();
+        ld.setMeshoptDecoder(MeshoptDecoder);
+        ld.loadAsync('models/loja_rival.glb')
+          .then((gl) => {
+            R.g.add(gl.scene);
+            gl.scene.traverse((o) => {
+              if (o.isMesh) o.castShadow = o.receiveShadow = true;
+            });
+            for (const n of [...gl.scene.children]) {
+              const m = /^alvo_([a-z]+)/.exec(n.name);
+              if (m) (R.targets[m[1]] = R.targets[m[1]] || []).push(n);
+            }
+          })
+          .catch((e) => console.warn('[loja rival] modelo não carregou', e?.message));
+      }
+      const c = (x0, x1, z0, z1, cam = false) => {
+        R.cols.push(this.col.addBox(R.ox + (x0 + x1) / 2, R.oz + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, MASK.ALL, 'movel'));
+        if (cam) R.camWalls.push({ minX: R.ox + x0, maxX: R.ox + x1, minZ: R.oz + z0, maxZ: R.oz + z1 });
+      };
+      c(-4.3, 3.3, -2.25, -1.55); // araras
+      c(-4.3, 3.3, 1.55, 2.25);
+      c(-6.7, 4.85, -5, -4.35, true); // prateleiras das paredes
+      c(-6.7, 4.85, 4.35, 5, true);
+      c(-6.25, -4.55, 2.35, 4.25); // caixa
+      c(3.35, 4.85, 2.55, 2.68, true); // provador
+      c(-1.25, -0.75, -0.25, 0.25);
+      c(1.35, 1.85, -0.25, 0.25);
+      R.spawn = { x: R.ox + 5.6, z: R.oz, h: -Math.PI / 2 };
+      R.spots.alvos = { tricolor: R.at(-2.2, -3.9), colorado: R.at(1.8, -3.9), verde: R.at(-3.0, 3.9), aimore: R.at(2.2, 3.9) };
+      R.spots.guarda = [[-5.6, 0], [4.4, 0], [4.4, 3.4], [-3.8, 3.4], [-5.6, 3.0], [-5.6, -3.4], [4.4, -3.4], [4.4, 0]].map(([x, z]) => R.at(x, z));
+      // o que bloqueia a visão do vigia (araras e manequins)
+      R.blockers = [[-4.3, 3.3, -2.25, -1.55], [-4.3, 3.3, 1.55, 2.25], [-1.25, -0.75, -0.25, 0.25], [1.35, 1.85, -0.25, 0.25], [3.35, 4.85, 2.55, 4.4]].map(([x0, x1, z0, z1]) => ({ x0: R.ox + x0, x1: R.ox + x1, z0: R.oz + z0, z1: R.oz + z1 }));
     }
   }
 

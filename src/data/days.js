@@ -1,4 +1,4 @@
-import { rodoviariaArrival } from './chapters.js';
+import { rodoviariaArrival, heistCamisas } from './chapters.js';
 import * as THREE from 'three';
 import { PLACES, X, ALLEYS } from '../world/layout.js';
 import { BUS_STOP } from './phases.js';
@@ -874,5 +874,15 @@ async function day6(g, S) {
   g.hud.alert('🌅 A VOLTA FINAL', 'Entre no HB20, som entre 4 e 7, passe pelos 4 portais e estacione na Vaga de Honra.', 'info', 7);
 }
 
-export const DAY_SCRIPTS = { 1: day1, 2: day2, 3: day3, 4: day4, 5: day5, 6: day6 };
+// Dia 2: depois de devolver o Whisky e do show na areia, à noite vem o Giovani com a missão das camisas
+async function day2Full(g, S) {
+  await day2(g, S);
+  if (!g.state.flags.camisasDone) {
+    await S.until(() => g.phases.list().find((o) => o.id === 'shows')?.done);
+    await heistCamisas(g, S);
+  }
+  S.done('camisas');
+}
+
+export const DAY_SCRIPTS = { 1: day1, 2: day2Full, 3: day3, 4: day4, 5: day5, 6: day6 };
 export { doorOf, jumpscare };

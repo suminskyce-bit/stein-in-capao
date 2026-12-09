@@ -14,6 +14,7 @@ export const CAST_SPEAKERS = {
   alexander: { name: 'Alexander', color: '#f4a261', emoji: '🎒' },
   gacki: { name: 'Gacki', color: '#adb5bd', emoji: '😒' },
   jv: { name: 'JV (equipe JNV)', color: '#48cae4', emoji: '🚣' },
+  vigia: { name: 'Seu Dirceu (vigia)', color: '#c9d6df', emoji: '🔦' },
   suminsky: { name: 'Eduardo Suminsky (CEO)', color: '#2fbf71', emoji: '💼' },
   renan: { name: 'Renan', color: '#ffe066', emoji: '😏' },
   renanBoss: { name: 'RENAN DO PESADELO', color: '#ff3d3d', emoji: '👹' },
@@ -79,6 +80,14 @@ export const CAST = [
     at: () => ({ x: -183.1, z: 22, h: Math.PI / 2, pose: 'sit', seat: 0.62 }),
     phases: [3],
     dialog: () => 'perdido',
+  },
+  {
+    id: 'vigia',
+    // vigia noturno da loja rival (missão das camisas)
+    spec: { person: true, height: 1.7, build: 'heavy', skin: '#d7a986', hair: { style: 'buzz', color: '#8a8a8a' }, brow: '#7a7a7a', wrinkles: true, top: 'polo', topColor: '#1f2a3a', bottom: 'pants', bottomColor: '#1b1f27', seed: 74 },
+    at: () => ({ x: 0, z: 0, h: 0 }),
+    phases: [],
+    dialog: () => 'jv',
   },
   {
     id: 'jv',
