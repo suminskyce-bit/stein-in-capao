@@ -114,9 +114,8 @@ export const PHASES = [
       { id: 'briga', text: 'A briga final: segure as pontas com o Erik', ...story('brigaFinal'), marker: () => ({ x: -2, z: -176 }) },
       { id: 'entrar', text: 'Pôr do sol: entre no HB20 [E]', type: 'cond', check: (g) => g.player.inCar && g.state.flags.voltaFinal, marker: (g) => g.car.doorPoint(0.6) },
       { id: 'som', text: 'Ligue o som [Espaço] e deixe entre 4 e 7', type: 'cond', check: (g) => g.player.inCar && g.state.sound.on && g.state.sound.volume >= 4 && g.state.sound.volume <= 7 },
-      { id: 'volta', text: 'A Volta Final: passe pelos 4 pontos de torcida ({p}/{t})', type: 'event', event: 'checkpoint', target: 4, marker: (g) => GATES[g.state.counters.checkpoints] || null },
-      { id: 'honra', text: 'Estacione na Vaga de Honra (tapete vermelho)', type: 'event', event: 'car:parked', match: (p) => p.spot === 'honra', marker: () => STALLS.honra },
-      { id: 'destino', text: 'Saia e encare seu destino no letreiro [E]', type: 'event', event: 'final:trigger', marker: () => ({ x: LANDMARKS.letreiro.x - 3, z: 0 }) },
+      { id: 'show', text: '🎤 O SHOW NA PRAIA: desça pela rampa e estacione o HB20 do lado do palco (⭐ na areia)', type: 'event', event: 'car:parked', match: (p) => p.spot === 'show', marker: () => ({ x: 44, z: -4 }) },
+      { id: 'destino', text: 'Saia do carro, vá até a escada do palco e encare seu destino [E]', type: 'event', event: 'final:trigger', marker: () => ({ x: 56.4, z: 10 }) },
     ],
   },
 ];

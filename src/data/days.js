@@ -858,7 +858,10 @@ async function day6(g, S) {
     }
   }
   S.done('brigaFinal');
-  if (f.voltaFinal) return;
+  if (f.voltaFinal) {
+    g.show.start();
+    return;
+  }
   // -------------------------------------------- o pôr do sol e a Volta Final
   await S.fade(true, 0.6);
   g.setClock(Math.max(g.clock.hour, 18.25));
@@ -867,11 +870,12 @@ async function day6(g, S) {
   g.world.setHour(g.clock.hour, { finale: true, force: true });
   g.car.setHeadlights(true);
   await S.fade(false, 0.6);
+  g.show.start();
   await S.scene([
-    ['erik', 'Stein. Olha esse pôr do sol. A orla inteira tá esperando a tua Volta Final.'],
-    ['stein', 'Seis dias. Um cachorro, um CEO, um monstro e muito grave. Bora fechar com chave de ouro.'],
+    ['erik', 'Stein. Olha esse pôr do sol. E escuta isso: tem um SHOW NA PRAIA. Palco, DJ, fogos. A cidade inteira tá lá.'],
+    ['stein', 'Seis dias. Um cachorro, um CEO, um monstro e muito grave. O HB20 merece estacionar do lado do palco.'],
   ]);
-  g.hud.alert('🌅 A VOLTA FINAL', 'Entre no HB20, som entre 4 e 7, passe pelos 4 portais e estacione na Vaga de Honra.', 'info', 7);
+  g.hud.alert('🎤 O SHOW NA PRAIA', 'Entre no HB20, som entre 4 e 7, desça pela rampa da areia e estacione do lado do palco.', 'info', 7);
 }
 
 // Dia 2: depois de devolver o Whisky e do show na areia, à noite vem o Giovani com a missão das camisas

@@ -33,6 +33,7 @@ import { DIALOGUES2 } from '../data/dialogues2.js';
 import { stepClock, resetDay, sunStrength, fmtHour, isParty, DAY_END } from '../systems/Clock.js';
 import { Places } from '../world/Places.js';
 import { Rodoviaria, RODO } from '../world/Rodoviaria.js';
+import { ShowPraia, SHOW } from '../world/ShowPraia.js';
 import { Story } from '../systems/Story.js';
 import { Combat } from '../systems/Combat.js';
 import { Companions } from '../systems/Companions.js';
@@ -244,6 +245,7 @@ export class Game {
     this.state = createRunState();
     this.npcs = new NPCManager(this);
     this.rodoviaria = new Rodoviaria(this);
+    this.show = new ShowPraia(this);
     this.traffic = new Traffic(this);
     this.comp = new Companions(this);
     this.specials = new Specials(this);
@@ -594,6 +596,7 @@ export class Game {
     f.umbrellaFlying = false;
     f.umbrellaCaught = false;
     f.voltaFinal = false;
+    this.show?.stop();
     if (f.cuiaQuest && !f.cuiaReturned) f.cuiaFound = false;
     this.resetQuestFlags();
     this.story.reset();
@@ -1106,6 +1109,17 @@ export class Game {
     this.story.run(async (g, S) => {
       g.mode = 'cutscene';
       if (g.player.inCar) g.exitCar(true);
+      if (g.show?.on) {
+        // suspense: o público grita, a música para, o destino espera
+        const P = g.player;
+        P.place(SHOW.mic.x - 3.2, SHOW.mic.z, -Math.PI / 2);
+        const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+        await S.cut([
+          { dur: 3.2, say: ['erik', 'Olha isso, alemão. A praia INTEIRA veio te ver. Seis dias atrás tu não sabia estacionar.'], cam: { from: V3(34, 7, -10), look: V3(50, 1.5, 10) } },
+          { dur: 3.0, say: ['stein', 'STEIN! STEIN! STEIN!... ah, sou eu que tô gritando.'], cam: { from: V3(SHOW.mic.x - 7, 1.7, SHOW.mic.z + 3), look: V3(SHOW.mic.x - 3.2, 1.45, SHOW.mic.z) } },
+          { dur: 3.4, do: () => g.audio.sfx('heartbeat'), say: ['narrador', 'A música para. Mil celulares apontados pro alemão. Agora é a hora da verdade...'], cam: { from: V3(SHOW.mic.x - 5, 1.4, SHOW.mic.z - 1), look: V3(SHOW.mic.x - 3.2, 1.5, SHOW.mic.z) } },
+        ]);
+      }
       const o = finalOptions(s);
       const st = s.stats;
       const path = s.path;
@@ -1463,6 +1477,8 @@ export class Game {
           const aligned = a > Math.PI - 0.7 || a < 0.7;
           if (d < 2.0 && aligned) spot = st.id;
         }
+        // vaga do show na areia (qualquer ângulo)
+        if (this.show?.on && Math.hypot(car.pos.x - SHOW.car.x, car.pos.z - SHOW.car.z) < 4) spot = 'show';
         if (car.pos.x < X.park1 + 0.4 && car.pos.x > X.park0 - 1 && spot === 'any') spot = 'vaga';
         if (spot !== 'any') {
           this.bus.emit('car:parked', { spot });
@@ -1549,6 +1565,7 @@ export class Game {
     if (m !== 'paused' && m !== 'menu') this.comp.update(dt, this.wdt);
     this.places.update(dt, this.t);
     this.rodoviaria?.update(dt);
+    this.show?.update(dt, this.t);
     if (this.place?.dimHemi != null) this.world.sky.hemi.intensity = this.place.dimHemi;
     // animações sempre vivas
     if (m !== 'paused') {
@@ -2329,12 +2346,12 @@ export class Game {
           p.setPose('sit', 9999);
         });
     }
+    // o final agora é no SHOW NA PRAIA, de frente pro público
+    if (this.phases.current()?.id === 'destino' && Math.hypot(P.x - SHOW.mic.x, P.z - SHOW.mic.z) < 4) add(0.1, '🎤 Subir no palco e encarar o destino', () => this.finalTrigger());
     const L = LANDMARKS.letreiro;
     const dL = Math.hypot(P.x - (L.x - 2), P.z);
     if (dL < 6) {
-      const finalActive = this.phases.current()?.id === 'destino';
-      if (finalActive) add(0.1, '🌅 Encarar o destino no letreiro', () => this.finalTrigger());
-      else if (!s.flags['selfie' + s.phase])
+      if (!s.flags['selfie' + s.phase])
         add(dL + 0.5, 'Tirar selfie no letreiro 🤳', () => {
           s.flags['selfie' + s.phase] = true;
           s.counters.selfies++;
