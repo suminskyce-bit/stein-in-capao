@@ -61,6 +61,7 @@ export const PLACES = {
   academia: { name: 'Academia do Felipe', z0: -44, z1: -24, floors: 3, door: -34, color: '#1f2a44', accent: '#ffb703', sign: 'ACADEMIA DO FELIPE', icon: '🏋️' },
   brownies: { name: 'Jack Brownies', z0: -64, z1: -48, floors: 2, door: -56, color: '#4a2c1d', accent: '#e9c46a', sign: 'JACK BROWNIES', icon: '🍫' },
   barbearia: { name: 'Barbearia Iston', z0: 10, z1: 26, floors: 2, door: 18, color: '#22303a', accent: '#e63946', sign: 'BARBEARIA ISTON', icon: '💈' },
+  calohenan: { name: 'Calohenan (roupas)', z0: 46, z1: 62, floors: 2, door: 54, color: '#3c096c', accent: '#c77dff', sign: 'CALOHENAN', icon: '🟣' },
   forno: { name: 'Forno Pizzas', z0: 74, z1: 90, floors: 3, door: 82, color: '#8c2f1e', accent: '#ffd23f', sign: 'FORNO PIZZAS', icon: '🍕' },
   concolores: { name: 'Concolores', z0: 92, z1: 120, floors: 16, door: 106, color: '#0f1d17', accent: '#2fbf71', sign: 'CONCOLORES', icon: '🏢' },
   ceboly: { name: 'Ristorante Ceboly', z0: -130, z1: -110, floors: 3, door: -120, color: '#2f4a2a', accent: '#f4f1de', sign: 'RISTORANTE CEBOLY', icon: '🍝' },

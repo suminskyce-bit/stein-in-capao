@@ -29,6 +29,10 @@ export class Input {
 
     canvas.addEventListener('mousedown', (e) => {
       if (e.button === 0 || e.button === 2) this.dragging = true;
+      // botões do mouse como "teclas" (ataque leve/pesado nos capítulos de ação)
+      const mk = 'Mouse' + e.button;
+      if (!this.keys.has(mk)) this.pressed.add(mk);
+      this.keys.add(mk);
       if (this.allowLock && !this.locked && !this.isTouch && canvas.requestPointerLock) {
         try {
           const p = canvas.requestPointerLock();
@@ -39,7 +43,10 @@ export class Input {
       }
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('mouseup', () => (this.dragging = false));
+    window.addEventListener('mouseup', (e) => {
+      this.dragging = false;
+      this.keys.delete('Mouse' + e.button);
+    });
     window.addEventListener('mousemove', (e) => {
       if (this.locked || this.dragging) {
         this.mouseDX += e.movementX || 0;

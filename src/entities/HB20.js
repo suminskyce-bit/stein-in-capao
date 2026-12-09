@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildKombi } from './kombi.js';
+import { createCarMesh } from './cars.js';
 import { extrudeSide, taper } from './cars.js';
 import { grilleTexture, plateTexture, signTexture } from '../world/textures.js';
 import { MASK } from '../world/Colliders.js';
@@ -546,9 +547,26 @@ export class HB20 {
   setSkin(skin) {
     this.skin = skin;
     const k = skin === 'kombi';
-    for (const p of this.hbParts || []) p.visible = !k && !this.custom;
+    const sd = skin === 'sedan';
+    if (sd && !this.sedan) {
+      // carro "emprestado" (o sedã da Kelly na Operação Kelly): mesmo construtor dos carros do trânsito
+      const m = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: o.r ?? 0.5, metalness: o.m ?? 0.2, emissive: o.e || '#000', emissiveIntensity: o.ei ?? 1 });
+      const mats = { carGlass: m('#1d2a33', { r: 0.1, m: 0.6 }), carLightRed: m('#a4161a', { e: '#7a0000', ei: 0.6 }), carLightWhite: m('#fff6d5', { e: '#fff0c0', ei: 0.4 }), carRim: m('#c9ced3', { m: 0.9, r: 0.25 }), carTire: m('#151515', { r: 0.9 }) };
+      const c = createCarMesh('sedan', m('#9d0208', { r: 0.3, m: 0.5 }), mats);
+      this.sedan = c.group || c;
+      this.chassis.add(this.sedan);
+    }
+    for (const p of this.hbParts || []) p.visible = !k && !sd && !this.custom;
     if (this.kombi) this.kombi.visible = k;
-    if (this.custom) this.custom.visible = !k;
+    if (this.sedan) this.sedan.visible = sd;
+    if (this.custom) this.custom.visible = !k && !sd;
+    if (sd) {
+      this._wheelVis ??= (this.wheels || []).map((w) => w.visible);
+      for (const w of this.wheels || []) w.visible = false;
+    } else if (this._wheelVis) {
+      (this.wheels || []).forEach((w, i) => (w.visible = this._wheelVis[i]));
+      this._wheelVis = null;
+    }
   }
 
   /** Física arcade de direção. surface: 'sand' | 'grass' | 'sea' | ... (areia é mais lenta e escorrega). */

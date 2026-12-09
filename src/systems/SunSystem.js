@@ -27,7 +27,7 @@ export function stepSun(s, dt, ctx) {
   if (ctx.resting) d = SUN.rest;
   else if (ctx.inWater) d = SUN.water;
   else if (ctx.inShade) d = SUN.shade;
-  else d = SUN.base * ctx.intensity * (ctx.running ? 1.35 : 1) * (s.sunscreen > 0 ? 0.4 : 1) * (s.hydration < 30 ? 1.4 : 1);
+  else d = SUN.base * ctx.intensity * (ctx.running ? 1.35 : 1) * (s.sunscreen > 0 ? 0.4 : 1) * (s.hydration < 30 ? 1.4 : 1) * (ctx.hat ?? 1);
   s.exposure = clamp(s.exposure + d * dt, 0, 100);
   const hd = ctx.inShade || ctx.resting || ctx.inWater ? 0.06 : 0.22 * ctx.intensity;
   s.hydration = clamp(s.hydration - hd * dt, 0, 100);

@@ -29,6 +29,21 @@ export const DIALOGUES2 = {
       a: { who: 'jv', text: (g) => pick(g, ['JNV na área: João, Navio e Vitor. Eu sou o V... de Vitor. Me chamam de JV.', 'Tu já remou no mar de Capão com bandeira amarela? Não? Então tu não conhece Capão.']), end: true },
     },
   },
+  // --------------------------------------------------------------- CALOHENAN (loja roxa)
+  calohenan: {
+    start: 'a',
+    nodes: {
+      a: {
+        who: 'atendente',
+        text: (g) => g.wardrobe?.compliment() || pick(g, ['Bem-vindo à Calohenan! Tudo roxo, tudo estiloso. Bonés, óculos, correntes... e até roupinha pro teu chihuahua.', 'E aí, alemão! Chegou coleção nova. O roxo tá em alta no litoral.']),
+        choices: [
+          { t: '🛍️ Ver as roupas e acessórios', action: 'shop:calohenan', end: true },
+          { t: '🪞 Usar o provador (trocar o que já comprei)', action: 'shop:provador', end: true },
+          { t: 'Só tô olhando, valeu!', end: true },
+        ],
+      },
+    },
+  },
   // --------------------------------------------------------------- SUMINSKY
   suminsky: {
     start: (g) => (D(g) === 2 && !F(g).whiskyCaught ? 'cedo' : 'menu'),
@@ -111,7 +126,7 @@ export const DIALOGUES2 = {
         who: (g) => g.talkingTo,
         text: (g) => (g.place?.id === 'boate' ? 'Oi! Tu é o alemão do HB20, né? A festa tá boa?' : pick(g, ['Oi... tu que é o famoso Stein?', 'Bah, que calor. E tu de preto?', 'Ah, tu de novo! Oi 😊'])),
         choices: [
-          { t: '🍹 Te pago uma bebida? (R$ 20)', if: (g) => g.place?.id === 'boate' && g.state.money >= 20, action: 'drink', next: 'drink' },
+          { t: '🍹 Te pago um drinque? (R$ 15)', if: (g) => g.place?.id === 'boate' && g.state.money >= 15, action: 'drink', next: 'drink' },
           { t: '"Tu não é a Alemanha, mas eu me sinto em casa contigo." 😏', req: { charisma: 40 }, next: 'boa', tag: 'pos' },
           { t: '"Eu tenho 1,50 m, mas meu som tem 5000 W."', next: 'meh' },
           { t: 'Quer conhecer o Whisky? 🐶', if: (g) => g.whiskyWith, next: 'dog', tag: 'pos' },

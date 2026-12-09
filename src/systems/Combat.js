@@ -121,7 +121,8 @@ export class Combat {
     P.pos.x += (dx / d) * 1.4;
     P.pos.z += (dz / d) * 1.4;
     g.world.colliders.resolve(P.pos, 0.33, MASK.PED, 2);
-    P.setPose('knock', 1.4);
+    if (g.ragdoll && dmg >= 10) g.ragdoll.hit(P, { x: dx, z: dz }, Math.min(1.6, dmg / 14));
+    else P.setPose('knock', 1.4);
     this.s.hp = Math.max(1, (this.s.hp ?? 100) - dmg);
     g.audio.sfx('crash');
     g.fadeFlash?.('#ff2a2a', 0.35);
@@ -145,6 +146,7 @@ export class Combat {
         n.knockT = 3.2;
         n.kv = { x: f.x * sp * 0.75 * Math.sign(car.speed) + (dx * f.z - dz * f.x > 0 ? 1 : -1) * f.z * 1.5, z: f.z * sp * 0.75 * Math.sign(car.speed) };
         n.kvy = 3 + sp * 0.25;
+        g.ragdoll?.hit(n, n.kv, Math.min(2, sp / 8));
         car.speed *= 0.72;
         g.audio.sfx('crash');
         g.bubbles.say(n, g.picker.pick('runover', LINES.runover), 2.4, 'bad');

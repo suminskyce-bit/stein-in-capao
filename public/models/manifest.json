@@ -44,20 +44,13 @@
     "extras": "cadela"
   },
   "monster": {
-    "file": "dog-wolf.glb",
+    "file": "fera.glb",
     "length": 4.6,
-    "colors": {
-      "Main": "#191414",
-      "Main_Light": "#4a1d16",
-      "Nose": "#0b0b0b",
-      "Eyes_Black": "#ff2a1a"
-    },
-    "emissive": {
-      "Eyes_Black": "#ff2010"
-    },
-    "bones": {
-      "Head": 1.15
-    },
-    "extras": "monster"
+    "anims": {
+      "idle": "idle",
+      "walk": "walk",
+      "run": "run",
+      "attack": "attack"
+    }
   }
 }

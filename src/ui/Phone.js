@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { CONTACTS, MESSAGES, headlines } from '../data/phone.js';
 import { avatarHTML } from '../data/photos.js';
 import { ROMANCE } from '../data/cast.js';
@@ -10,6 +11,7 @@ import { fmtHour } from '../systems/Clock.js';
 export class Phone {
   constructor(root, game) {
     this.g = game;
+    this.THREE = THREE;
     this.el = document.createElement('div');
     this.el.className = 'phone interactive hidden';
     root.appendChild(this.el);
@@ -29,7 +31,13 @@ export class Phone {
       } else if (a === 'reply') this.reply(t.dataset.v, +t.dataset.i);
       else if (a === 'close') this.close();
       else if (a === 'next') this.onNext?.();
-      else if (a === 'skipParty') this.g.skipTo(21.95);
+      else if (a === 'accept') {
+        this.g.missions.accept(t.dataset.v);
+        this.show('quests');
+      } else if (a === 'decline') {
+        this.g.missions.decline(t.dataset.v);
+        this.show('quests');
+      } else if (a === 'skipParty') this.g.skipTo(21.95);
       else if (a === 'sleep') this.g.requestSleep();
     });
   }
@@ -38,12 +46,21 @@ export class Phone {
     return this.g.state;
   }
 
+  /** Mensagens fixas + mensagens geradas (IA social: as gurias escrevem nos dias seguintes). */
+  all() {
+    return [...MESSAGES, ...(this.s.phone.dyn || [])];
+  }
+
   /** Entrega as mensagens que já podem chegar. at: 'day' | 'night'. */
   deliver(at) {
     const s = this.s;
     const ph = s.phone;
     let n = 0;
-    for (const m of MESSAGES) {
+    if (at === 'day' && this.g.social) {
+      ph.dyn ||= [];
+      for (const m of this.g.social.messages()) if (!ph.dyn.find((x) => x.id === m.id)) ph.dyn.push({ ...m, day: s.phase, at: 'day' });
+    }
+    for (const m of this.all()) {
       if (ph.got[m.id] || m.day > s.phase) continue;
       if (m.at === 'night' && at !== 'night') continue;
       if (m.at === 'night' && m.day < s.phase) continue; // mensagens de pausa antigas não chegam atrasadas
@@ -60,10 +77,40 @@ export class Phone {
   }
 
   unreadTotal() {
-    return Object.values(this.s.phone.unread).reduce((a, b) => a + b, 0);
+    return Object.values(this.s.phone.unread).reduce((a, b) => a + b, 0) + (this.g.missions ? this.g.missions.unseen() : 0);
+  }
+
+  /** Celular físico: o Stein pega o aparelho, olha pra tela e a câmera chega no ombro dele. */
+  hold(on) {
+    const g = this.g;
+    const P = g.player;
+    const j = P?.rig;
+    if (!j?.rEl) return;
+    if (on) {
+      if (!this.prop) {
+        const THREE = this.THREE;
+        const grp = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.155, 0.012), new THREE.MeshStandardMaterial({ color: '#141414', metalness: 0.5, roughness: 0.3 }));
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.066, 0.138), new THREE.MeshStandardMaterial({ color: '#0b1a33', emissive: '#5aa9ff', emissiveIntensity: 1.2 }));
+        screen.position.z = 0.0065;
+        grp.add(body, screen);
+        grp.position.set(0, -(j.dims?.foreArm || 0.25) - 0.02, 0.05);
+        grp.rotation.set(-1.2, 0, 0);
+        this.prop = grp;
+      }
+      j.rEl.add(this.prop);
+      P.setPose('phone', 9999);
+      this.prevZoom = g.camZoom;
+      g.camZoom = Math.min(g.camZoom, 2.4);
+    } else if (this.prop) {
+      this.prop.parent?.remove(this.prop);
+      if (P.override === 'phone') P.clearPose();
+      if (this.prevZoom) g.camZoom = this.prevZoom;
+    }
   }
 
   close() {
+    this.hold(false);
     this.open = false;
     this.el.classList.add('hidden');
     if (this.g.mode === 'phone') {
@@ -78,6 +125,7 @@ export class Phone {
     this.onNext = onNext;
     this.onClose = onClose;
     this.open = true;
+    if (!onNext && this.g.mode === 'phone' && !this.g.player.inCar && this.g.ctrl === 'stein') this.hold(true);
     this.el.classList.remove('hidden');
     this.show(this.unreadTotal() ? 'msgs' : 'home');
   }
@@ -90,7 +138,7 @@ export class Phone {
     let body = '';
     if (app === 'home') {
       const un = this.unreadTotal();
-      const nQuest = g.story.quests.size;
+      const nQuest = (g.missions ? g.missions.unseen() : 0) || [...g.story.quests.keys()].length;
       body = `<div class="ph-home">
         <div class="ph-clock">${fmtHour(s.clock.hour)}</div><div class="ph-date">Capão da Canoa • Dia ${s.phase} de 6</div>
         <div class="ph-apps">
@@ -105,7 +153,7 @@ export class Phone {
       </div>`;
     } else if (app === 'msgs') {
       const threads = {};
-      for (const m of MESSAGES) if (s.phone.got[m.id]) (threads[m.from] ||= []).push(m);
+      for (const m of this.all()) if (s.phone.got[m.id]) (threads[m.from] ||= []).push(m);
       const keys = Object.keys(threads);
       body = `<div class="ph-title">💬 Mensagens</div>${keys.length ? '' : '<div class="ph-empty">Nenhuma mensagem ainda.</div>'}` +
         keys
@@ -118,7 +166,7 @@ export class Phone {
     } else if (app === 'thread') {
       const k = this.thread;
       s.phone.unread[k] = 0;
-      const msgs = MESSAGES.filter((m) => m.from === k && s.phone.got[m.id]);
+      const msgs = this.all().filter((m) => m.from === k && s.phone.got[m.id]);
       body = `<div class="ph-title"><button data-a="app" data-v="msgs">‹</button> ${avatarHTML(k, CONTACTS[k]?.emoji, 'av sm')} ${CONTACTS[k]?.name}</div><div class="ph-thread">` +
         msgs
           .map((m) => {
@@ -151,18 +199,34 @@ export class Phone {
           })
           .join('') + '</div>';
     } else if (app === 'invites') {
-      const inv = MESSAGES.filter((m) => m.invite && s.phone.got[m.id]);
+      const inv = this.all().filter((m) => m.invite && s.phone.got[m.id]);
       body = `<div class="ph-title">💌 Convites</div><div class="ph-list">
         <div class="ph-row"><b>🪩</b><span><strong>Festa na Laje do Capão</strong><small>Toda noite das 22h às 2h • Pista oeste, perto da Delegacia</small></span></div>
         ${inv.map((m) => `<div class="ph-row"><b>${avatarHTML(m.from, CONTACTS[m.from].emoji)}</b><span><strong>${m.invite.title}</strong><small>${m.invite.when} • de ${CONTACTS[m.from].name}</small></span></div>`).join('')}
         ${s.flags.cebolyDate ? '<div class="ph-row"><b>🍝</b><span><strong>Jantar no Ristorante Ceboly</strong><small>Mesa para dois • alguém especial</small></span></div>' : ''}
       </div>`;
     } else if (app === 'quests') {
-      const q = [...g.story.quests.values()];
+      const M = g.missions;
+      const L = M.lists();
+      M.markSeen();
+      const q = [...g.story.quests.entries()].filter(([k]) => !k.startsWith('mis:')).map(([, v]) => v);
       const objs = g.phases.list().filter((o) => !o.done);
+      const who = (m) => CONTACTS[m.from] || { name: m.from, emoji: '📱' };
+      const card = (m, kind) => {
+        const c = who(m);
+        const running = M.running === m.id;
+        const decl = M.st.declined[m.id];
+        return `<div class="ph-mis ${kind} ${m.main ? 'main' : ''}">
+          <div class="pm-top"><b>${m.icon}</b><span><strong>${m.title}</strong><small>${m.main ? '★ Principal' : 'Missão'} · de ${c.name}</small></span></div>
+          ${kind === 'offer' ? `<div class="pm-msg">“${m.invite}”</div>` : `<div class="pm-step">${running ? '▶ Em andamento: ' + (M.focus()?.step || '') : '📌 ' + m.whereText}${m.night ? ` <em>(a partir das ${Math.floor(m.night)}h${m.night % 1 ? '30' : ''})</em>` : ''}</div>`}
+          ${kind === 'offer' ? `<div class="pm-btns"><button class="ok" data-a="accept" data-v="${m.id}">✔ Aceitar</button>${decl ? '<em>recusada</em>' : `<button class="no" data-a="decline" data-v="${m.id}">✖ Recusar</button>`}</div>` : ''}
+        </div>`;
+      };
       body = `<div class="ph-title">🗺️ Missões</div><div class="ph-list">
+        ${L.active.length ? `<div class="ph-sub">Aceitas</div>${L.active.map((m) => card(m, 'active')).join('')}` : ''}
+        ${L.offers.length ? `<div class="ph-sub">Convites (aceite ou recuse)</div>${L.offers.map((m) => card(m, 'offer')).join('')}` : ''}
         <div class="ph-sub">Missão do dia</div>${objs.map((o) => `<div class="ph-row"><b>⭐</b><span>${o.text}</span></div>`).join('') || '<div class="ph-empty">Missão do dia concluída! ✅</div>'}
-        <div class="ph-sub">Secundárias</div>${q.map((x) => `<div class="ph-row"><b>${x.icon}</b><span><strong>${x.title}</strong><small>${x.step}</small></span></div>`).join('') || '<div class="ph-empty">Converse com o pessoal (💬 marcados com !) para pegar missões.</div>'}
+        ${q.length ? `<div class="ph-sub">Outras tarefas</div>${q.map((x) => `<div class="ph-row"><b>${x.icon}</b><span><strong>${x.title}</strong><small>${x.step}</small></span></div>`).join('')}` : ''}
         <div class="ph-sub">Concluídas</div><div class="ph-row"><span><small>${(s.done || []).join(' • ') || '—'}</small></span></div>
       </div>`;
     } else if (app === 'stats') {
@@ -182,7 +246,7 @@ export class Phone {
   reply(id, i) {
     const g = this.g;
     const s = this.s;
-    const m = MESSAGES.find((x) => x.id === id);
+    const m = this.all().find((x) => x.id === id);
     if (!m || s.phone.replied[id] !== undefined) return;
     const r = m.replies[i];
     s.phone.replied[id] = i;

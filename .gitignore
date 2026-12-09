@@ -5,3 +5,4 @@ test-results
 screenshots
 dev
 dist-artifact
+__pycache__/

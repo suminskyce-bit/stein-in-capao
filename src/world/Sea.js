@@ -4,13 +4,14 @@ import { X } from './layout.js';
 // Mar com ondas, espuma na arrebentação e reflexo do sol — shader próprio, leve.
 
 const vert = /* glsl */ `
-uniform float uTime;
+uniform float uTime; uniform float uStorm;
 varying vec3 vW;
 #include <fog_pars_vertex>
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.0);
   float d = max(w.x - ${X.shore.toFixed(1)}, 0.0);
-  w.y += sin(w.x * 0.18 - uTime * 1.3 + w.z * 0.03) * 0.12 * smoothstep(4.0, 40.0, d);
+  w.y += sin(w.x * 0.18 - uTime * 1.3 + w.z * 0.03) * (0.12 + uStorm * 0.85) * smoothstep(4.0, 40.0, d);
+  w.y += sin(w.z * 0.21 + uTime * 1.9 + w.x * 0.07) * uStorm * 0.45 * smoothstep(4.0, 30.0, d);
   vW = w.xyz;
   vec4 mvPosition = viewMatrix * w;
   gl_Position = projectionMatrix * mvPosition;
@@ -18,7 +19,7 @@ void main(){
 }`;
 
 const frag = /* glsl */ `
-uniform float uTime; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSky; uniform vec3 uFoam;
+uniform float uTime; uniform float uStorm; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSky; uniform vec3 uFoam;
 varying vec3 vW;
 #include <fog_pars_fragment>
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -44,7 +45,8 @@ void main(){
   float foamEdge = smoothstep(2.6, 0.0, d) * (0.65 + 0.35 * noise(vW.xz * 1.5 + uTime));
   float bands = smoothstep(0.86, 1.0, sin(d * 0.6 - uTime * 1.6 + sin(vW.z * 0.09) * 1.2 + noise(vW.xz * 0.15) * 2.0));
   float breakers = bands * smoothstep(38.0, 4.0, d) * smoothstep(0.35, 0.8, noise(vW.xz * vec2(0.5, 0.12) - uTime * 0.4));
-  col = mix(col, uFoam, clamp(foamEdge * 0.95 + breakers * 0.75, 0.0, 1.0));
+  col = mix(col, uFoam, clamp(foamEdge * 0.95 + breakers * (0.75 + uStorm), 0.0, 1.0));
+  col = mix(col, col * vec3(0.45, 0.5, 0.55), uStorm * 0.6);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -58,6 +60,7 @@ export class Sea {
         THREE.UniformsLib.fog,
         {
           uTime: { value: 0 },
+          uStorm: { value: 0 },
           uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.3) },
           uSunColor: { value: new THREE.Color('#fff4e0') },
           uDeep: { value: new THREE.Color('#2a6c86') },
@@ -92,6 +95,19 @@ export class Sea {
 
   update(t) {
     this.mat.uniforms.uTime.value = t;
+  }
+
+  /** Mar agitado (0 = calmo, 1 = tempestade) — usado na missão do remo. */
+  setStorm(k) {
+    this.mat.uniforms.uStorm.value = k;
+  }
+
+  /** Altura aproximada da onda num ponto (pra boiar o barco). */
+  heightAt(x, z, t) {
+    const d = Math.max(x - X.shore, 0);
+    const k = Math.min(1, Math.max(0, (d - 4) / 36));
+    const st = this.mat.uniforms.uStorm.value;
+    return 0.05 + Math.sin(x * 0.18 - t * 1.3 + z * 0.03) * (0.12 + st * 0.85) * k + Math.sin(z * 0.21 + t * 1.9 + x * 0.07) * st * 0.45 * Math.min(1, Math.max(0, (d - 4) / 26));
   }
 
   /** Linha d'água atual (igual ao shader) — usada para saber se o Stein está molhando os pés. */

@@ -38,6 +38,14 @@ import { Story } from '../systems/Story.js';
 import { Combat } from '../systems/Combat.js';
 import { Companions } from '../systems/Companions.js';
 import { Specials } from '../systems/Specials.js';
+import { Missions } from '../systems/Missions.js';
+import { Social } from '../systems/Social.js';
+import { Ragdoll } from '../systems/Ragdoll.js';
+import { DIALOGUES as DLG } from '../data/dialogues.js';
+import { Wardrobe } from '../systems/Wardrobe.js';
+import { ShopUI } from '../ui/Shop.js';
+import { buildMemorial } from '../chapters/remo.js';
+import { jvGhost } from '../chapters/ghost.js';
 import { Switcher } from '../systems/Switcher.js';
 import { Phone } from '../ui/Phone.js';
 import { MiniGames2 } from '../ui/Minigames2.js';
@@ -51,8 +59,8 @@ import { ModelLib } from '../entities/ModelLib.js';
 Object.assign(DIALOGUES, DIALOGUES2);
 
 // sala → estabelecimento (porta na rua)
-const ROOM_PLACE = { lobby: 'concolores', devs: 'concolores', ceo: 'concolores', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', escape: 'medo', boate: 'boate', delegacia: 'delegacia', rival: null };
-const PLACE_ROOM = { concolores: 'lobby', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', boate: 'boate', delegacia: 'delegacia' };
+const ROOM_PLACE = { laje: 'boate', calohenan: 'calohenan', lobby: 'concolores', devs: 'concolores', ceo: 'concolores', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', escape: 'medo', boate: 'boate', delegacia: 'delegacia', rival: null };
+const PLACE_ROOM = { concolores: 'lobby', calohenan: 'calohenan', academia: 'academia', barbearia: 'barbearia', brownies: 'brownies', forno: 'forno', ceboly: 'ceboly', medo: 'medo', boate: 'boate', delegacia: 'delegacia' };
 
 const DELIVERY_ORDER = ['zuleica', 'lauro', 'tati'];
 const DELIVERY_LINES = {
@@ -249,6 +257,11 @@ export class Game {
     this.traffic = new Traffic(this);
     this.comp = new Companions(this);
     this.specials = new Specials(this);
+    this.missions = new Missions(this);
+    this.wardrobe = new Wardrobe(this);
+    this.social = new Social(this);
+    this.ragdoll = new Ragdoll(this);
+    this.shop = new ShopUI(this.uiRoot, this);
     this.switcher = new Switcher(this);
     this.comp.placeJhonny();
     this.models = new ModelLib(this);
@@ -380,7 +393,7 @@ export class Game {
 
   effectiveStat(k) {
     const v = this.state.stats[k] ?? 0;
-    return k === 'charisma' ? v - sunEffects(this.state.sun.exposure).charismaPenalty : v;
+    return k === 'charisma' ? v - sunEffects(this.state.sun.exposure).charismaPenalty + (this.wardrobe?.charismaBonus() || 0) : v;
   }
 
   sunPenaltyFactor() {
@@ -670,6 +683,10 @@ export class Game {
       this.phone.deliver('day');
       this.story.run(DAY_SCRIPTS[n]);
       this.story.run((g, S) => this.backgroundScripts(g, S));
+      this.missions.onDayStart();
+      this.wardrobe.apply();
+      this.spawnMemorial();
+      this.story.run((g, S) => jvGhost(g, S));
     };
     this.menus.showPhaseIntro(this.phases.def, () => {
       if (n === 1) return go();
@@ -683,6 +700,67 @@ export class Game {
         },
       });
     });
+  }
+
+  buyBrownie() {
+    const s = this.state;
+    const k = 'brownies_d' + s.phase;
+    s.flags[k] = s.flags[k] || 0;
+    if (s.flags[k] >= 3) {
+      this.bubbles.say(this.npcs.get('derick') || 'stein', 'Mais que três por dia faz mal, alemão! Volta amanhã.', 2.6);
+      return;
+    }
+    if (s.money < 8) return this.hud.alert('💸 Sem grana', 'O brownie custa R$ 8.', 'danger', 2);
+    s.money -= 8;
+    s.flags[k]++;
+    s.stamina = 100;
+    s.brownieT = 60;
+    s.sun.hydration = Math.max(0, s.sun.hydration - 5);
+    this.player.setPose('drink', 1.4);
+    this.audio.sfx('drink');
+    this.hud.floater(this.player.headPoint(), '🍫 FÔLEGO CHEIO! (corre mais por 60s)', '#e9c46a');
+    this.addRel('derick', 1);
+  }
+
+  partyStairs(to) {
+    this.audio.sfx('step');
+    this.fadeFlash('#000000', 0.6);
+    this.enterPlaceNow(to);
+    const sp = this.places.rooms[to].spots.escada;
+    this.player.place(sp.x - (to === 'laje' ? 0.8 : 1.2), sp.z, to === 'laje' ? -Math.PI / 2 : -Math.PI / 2);
+    if (this.comp.whiskyWith) this.whisky.place(sp.x - 1.4, sp.z + 0.5, this.player.heading);
+    this.snapCamera();
+    this.hud.alert(to === 'laje' ? '🌌 A laje: céu aberto, vista pro mar e o varal de lâmpadas' : '🪩 De volta pra pista', '', 'info', 2.2);
+  }
+
+  partyDrink(kind) {
+    const s = this.state;
+    const price = kind === 'agua' ? 5 : 15;
+    if (s.money < price) return this.hud.alert('💸 Sem grana', `Custa R$ ${price}.`, 'danger', 2);
+    s.money -= price;
+    this.audio.sfx('drink');
+    this.player.setPose('drink', 1.6);
+    if (kind === 'agua') {
+      s.sun.hydration = Math.min(100, s.sun.hydration + 30);
+      this.hud.floater(this.player.headPoint(), '💧 Hidratado!', '#7bdff2');
+    } else {
+      this.applyFx({ charisma: 1 }, true);
+      this.hud.floater(this.player.headPoint(), '🍹 Drinque de maracujá! +1 carisma', '#ff9f1c');
+      this.bus.emit('party', { kind: 'drink', who: null });
+    }
+  }
+
+  /** Remo do JV fincado na areia do Posto 8 (depois da missão do remo). */
+  spawnMemorial() {
+    if (!this.state.flags.jvDone) {
+      if (this.memorial) this.scene.remove(this.memorial);
+      this.memorial = null;
+      return;
+    }
+    if (this.memorial) return;
+    this.memorial = buildMemorial();
+    this.memorial.position.set(76 - 4.5, 0, -34);
+    this.scene.add(this.memorial);
   }
 
   /** Missões interrompidas (prisão, novo dia) podem ser pegas de novo com quem deu. */
@@ -852,7 +930,8 @@ export class Game {
 
   resume() {
     this.menus.hide();
-    this.mode = 'play';
+    this.mode = this.pausedFrom === 'chapter' && this.chapter ? 'chapter' : 'play';
+    this.pausedFrom = null;
   }
 
   // ================================================================ diálogos
@@ -890,6 +969,11 @@ export class Game {
     }
     s.social.talked[n.id] = true;
     this.bus.emit('talk', { npc: n.id });
+    if (this.social.has(n.id)) {
+      // conversa gerada pela IA social (personalidade + memória + relacionamento)
+      DLG['ia_' + n.id] = this.social.tree(n.id);
+      return this.openDialog('ia_' + n.id, n.id);
+    }
     this.openDialog(tree, n.id);
   }
 
@@ -1548,12 +1632,23 @@ export class Game {
       this.updateCamera(dt, false);
     } else if (m === 'paused') {
       if (input.hit('Escape')) this.resume();
+    } else if (m === 'shop') {
+      if (input.hit('Escape')) this.shop.close();
+      this.updateCamera(dt, false);
     } else if (m === 'phone') {
       if (input.hit('Escape', 'KeyP')) this.phone.close();
       this.updateCamera(dt, false);
     } else if (m === 'cutscene' || m === 'ending') {
       this.cinema.update(dt);
       if (input.hit('Escape') && this.cinema.active) this.cinema.skip();
+    } else if (m === 'chapter') {
+      // capítulos de ação (esgoto, resgate, remo...) controlam câmera e personagem por conta própria
+      if (input.hit('Escape')) {
+        this.pausedFrom = 'chapter';
+        this.mode = 'paused';
+        this.input.releaseLock();
+        this.menus.showPause();
+      } else this.chapter?.update(dt, input);
     } else if (m === 'phaseIntro') {
       if (input.hit('Space', 'Enter', 'KeyE')) this.menus.skipFn?.();
     }
@@ -1565,6 +1660,7 @@ export class Game {
     if (m !== 'paused' && m !== 'menu') this.comp.update(dt, this.wdt);
     this.places.update(dt, this.t);
     this.rodoviaria?.update(dt);
+    this.wardrobe?.update(this.t);
     this.show?.update(dt, this.t);
     if (this.place?.dimHemi != null) this.world.sky.hemi.intensity = this.place.dimHemi;
     // animações sempre vivas
@@ -1574,7 +1670,7 @@ export class Game {
       const pulse = this.audio.bassPulse() * (so.on ? so.volume / 10 : 0);
       const isStereo = this.mode === 'play' || this.mode === 'dialog' || this.mode === 'minigame';
       this.car.update(dt, isStereo ? pulse : 0, isStereo && so.on);
-      if (!this.player.inCar) {
+      if (!this.player.inCar && !this.player.inBoat) {
         const dCar = Math.hypot(this.player.pos.x - this.car.pos.x, this.player.pos.z - this.car.pos.z);
         const danceOk = so.on && so.volume >= 4 && dCar < soundRadius(so.volume) * 0.6 && !this.place;
         const swimming = !this.place && this.player.pos.x > this.world.shoreAt(this.player.pos.z) + 3.2;
@@ -1591,9 +1687,16 @@ export class Game {
         });
       }
       this.npcs.update(this.wdt, this.camera.position);
-      if ((m === 'play' || m === 'dialog' || m === 'minigame' || m === 'menu') && !this.place) this.traffic.update(this.wdt, !this.inNightmare);
+      this.ragdoll?.update(dt);
+      if ((m === 'play' || m === 'dialog' || m === 'minigame' || m === 'menu' || (m === 'chapter' && !this.chapter?.offMap)) && !this.place) this.traffic.update(this.wdt, !this.inNightmare);
       else this.traffic.updateLightsOnly(dt);
-      const focus = this.place ? this.ctrlPos() : this.ctrl !== 'stein' ? this.ctrlPos() : this.player.inCar ? this.car.pos : this.player.pos;
+      let cf = null;
+      try {
+        cf = this.chapter?.focus?.();
+      } catch {
+        cf = null;
+      }
+      const focus = cf ? cf : this.place ? this.ctrlPos() : this.ctrl !== 'stein' ? this.ctrlPos() : this.player.inCar ? this.car.pos : this.player.pos;
       this.world.update(dt, this.camera, m === 'menu' ? new THREE.Vector3(0, 0, 10) : focus);
       if (m !== 'play') {
         if (this.lastMode === 'play') {
@@ -1603,7 +1706,7 @@ export class Game {
       }
       this.lastMode = m;
       this.bubbles.update(dt, this.camera);
-      if (this.hud && (m === 'play' || m === 'dialog' || m === 'minigame')) this.hud.update(dt);
+      if (this.hud && (m === 'play' || m === 'dialog' || m === 'minigame' || m === 'chapter')) this.hud.update(dt);
       this.updateAudio();
     }
   }
@@ -1792,6 +1895,11 @@ export class Game {
       this.menus.showAchievements(() => this.resume());
       return;
     }
+    this.missionTick = (this.missionTick || 0) - dt;
+    if (this.missionTick <= 0) {
+      this.missionTick = 0.5;
+      this.missions.tick();
+    }
     if (input.hit('KeyJ')) {
       this.mode = 'paused';
       this.input.releaseLock();
@@ -1881,7 +1989,17 @@ export class Game {
       } else {
         const carObs = this.place ? [] : [{ x: car.pos.x + car.forward.x * 1.2, z: car.pos.z + car.forward.z * 1.2, r: 0.95 }, { x: car.pos.x - car.forward.x * 1.2, z: car.pos.z - car.forward.z * 1.2, r: 0.95 }];
         const swim = !this.place && p.pos.x > this.world.shoreAt(p.pos.z) + 3.2;
-        running = p.move(dt, input, this.camYaw, this.world.colliders, { speedMul: sunFx.speedMul * (swim ? 0.85 : 1) * (this.combat.fight ? 0.9 : 1), canRun: sunFx.canRun, boost: this.slowmo > 0 ? 2 : 1, dynamic: this.place ? [] : [...dyn, ...carObs] });
+        // fôlego (stamina): correr cansa; brownie da Jack Brownies recupera e deixa o fôlego durar mais
+        s.stamina ??= 100;
+        s.brownieT = Math.max(0, (s.brownieT || 0) - dt);
+        if (p.ragdoll) p.speed = 0; // caído no chão (ragdoll): espera levantar
+        else running = p.move(dt, input, this.camYaw, this.world.colliders, { speedMul: sunFx.speedMul * (swim ? 0.85 : 1) * (this.combat.fight ? 0.9 : 1), canRun: sunFx.canRun && s.stamina > 3, boost: this.slowmo > 0 ? 2 : 1, dynamic: this.place ? [] : [...dyn, ...carObs] });
+        if (running) s.stamina = Math.max(0, s.stamina - dt * (s.brownieT > 0 ? 5 : 11));
+        else s.stamina = Math.min(100, s.stamina + dt * (p.speed > 0.3 ? 9 : 16));
+        if (s.stamina <= 3 && running && (this.cooldowns.tired || 0) <= 0) {
+          this.cooldowns.tired = 6;
+          this.bubbles.say('stein', 'Ufa... sem fôlego. Um brownie agora...', 2, 'stein');
+        }
         if (this.fpOn) p.heading = this.camYaw + Math.PI;
       }
       this.handleInteractions(dt);
@@ -1912,7 +2030,7 @@ export class Game {
 
     // sol
     const sunI = this.place || this.inNightmare ? 0 : sunStrength(s.clock.hour) * (s.phase === 3 ? 1.25 : 1);
-    const sunEv = stepSun(s.sun, this.wdt, { intensity: sunI, inShade: this.inShade || sunI === 0, resting, inWater, running });
+    const sunEv = stepSun(s.sun, this.wdt, { intensity: sunI, inShade: this.inShade || sunI === 0, resting, inWater, running, hat: this.wardrobe?.sunFactor() ?? 1 });
     p.setSunburn(s.sun.exposure);
     for (const e of sunEv) {
       if (e.type === 'faint') return this.faint();
@@ -2221,6 +2339,18 @@ export class Game {
 
   updateMarkers() {
     const list = [];
+    const foc = this.missions?.focus();
+    if (foc) {
+      // missão principal rodando: só os marcadores dela
+      for (const [k, fn] of this.story.markers) {
+        if (k !== foc.qid && !k.startsWith(foc.qid)) continue;
+        const m = fn(this);
+        if (m) list.push({ x: m.x, z: m.z, kind: 'beam', color: '#ffd23f' });
+      }
+      this.world.setMarkers(list);
+      this.currentMarkers = list;
+      return;
+    }
     for (const o of this.phases.active()) {
       if (!o.marker) continue;
       const m = o.marker(this);
@@ -2284,6 +2414,30 @@ export class Game {
       const R = this.place;
       const dx = Math.hypot(R.exit.x - P.x, R.exit.z - P.z);
       if (dx < 1.8 && R.id !== 'delegacia' && R.id !== 'escape') add(dx, R.id === 'devs' || R.id === 'ceo' ? '🛗 Elevador' : '🚪 Sair pra rua', () => (R.id === 'devs' || R.id === 'ceo' ? this.elevator() : this.exitPlace()));
+      // festa: escada pra laje (terraço) e bar com bebidas
+      if (R.id === 'boate' || R.id === 'laje') {
+        const es = R.spots.escada;
+        const de = Math.hypot(es.x - P.x, es.z - P.z);
+        if (de < 1.8) add(de, R.id === 'boate' ? '🪜 Subir pra laje (terraço)' : '⬇️ Descer pra pista', () => this.partyStairs(R.id === 'boate' ? 'laje' : 'boate'));
+        const dr = R.spots.drink;
+        const dd = Math.hypot(dr.x - P.x, dr.z - P.z);
+        if (dd < 1.8) {
+          add(dd, '🍹 Pedir um drinque sem álcool (R$ 15)', () => this.partyDrink('drinque'));
+          add(dd + 0.05, '💧 Pedir água (R$ 5)', () => this.partyDrink('agua'));
+        }
+      }
+      if (R.id === 'brownies') {
+        const bs = R.spots.balcao;
+        const db = Math.hypot(bs.x - P.x, bs.z - P.z);
+        if (db < 1.9) add(db, '🍫 Comprar um brownie (R$ 8) — recupera o fôlego', () => this.buyBrownie());
+      }
+      if (R.id === 'calohenan') {
+        for (const k of ['provador', 'espelho']) {
+          const sp = R.spots[k];
+          const d = Math.hypot(sp.x - P.x, sp.z - P.z);
+          if (d < 1.6) add(d, k === 'provador' ? '🪞 Provador (vestir o que já comprou)' : '🛍️ Ver a coleção Calohenan', () => this.shop.open(k === 'provador' ? 'provador' : 'loja'));
+        }
+      }
       const el = R.spots.elevator;
       if (el) {
         const de = Math.hypot(el.x - P.x, el.z - P.z);
@@ -2475,6 +2629,9 @@ export class Game {
       places: () => g.places,
       final: () => g.finalTrigger(),
       quest: (a) => questAction(g, a, false),
+      missions: () => g.missions,
+      mission: (id) => g.missions.begin(id),
+      acceptMission: (id) => g.missions.accept(id),
       rats: () => { g.story.run((gg, SS) => ratsQuest(gg, SS)); return true; },
     };
   }

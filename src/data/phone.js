@@ -23,6 +23,7 @@ export const CONTACTS = {
   gacki: { name: 'Gacki', emoji: '😒' },
   jv: { name: 'JV (JNV)', emoji: '🚣' },
   holfaker: { name: 'Holfaker', emoji: '🥊' },
+  luiz: { name: 'Luiz (Boina)', emoji: '🎸' },
   desconhecido: { name: 'Número desconhecido', emoji: '❓' },
 };
 
@@ -45,9 +46,9 @@ export const MESSAGES = [
   { id: 'luana1', from: 'luana', day: 2, at: 'day', when: (s) => (s.rel.luana || 0) >= 2, text: 'Oi alemão 😊 tu dança bem pra alguém de 1,50. Vai na festa hoje?', replies: [{ t: 'Só se tu for 😎', rel: { luana: 3 }, req: { charisma: 35 } }, { t: 'Vou levar o Whisky!', rel: { luana: 1 } }, { t: 'Não sei dançar, aquilo foi um espasmo', rel: { luana: 2 }, fx: { popularity: 1 } }] },
   {
     id: 'forno1', from: 'tonho', day: 2, at: 'night',
-    text: 'Fala, alemão famoso! Aqui é o Tonho da Forno Pizzas. Te pago R$ 120 pra tu fazer uma publi: foto tua mordendo uma pizza com o slogan "O ALEMÃO APROVA: A MASSA É DE RESPEITO". Vai virar OUTDOOR. Topa?',
+    text: 'Fala, alemão famoso! Aqui é o Tonho da Forno Pizzas. Te pago R$ 80 pra tu fazer uma publi: foto tua mordendo uma pizza com o slogan "O ALEMÃO APROVA: A MASSA É DE RESPEITO". Vai virar OUTDOOR. Topa?',
     replies: [
-      { t: 'Fechado! Manda o PIX 💸', money: 120, fx: { respect: -2, popularity: 2 }, set: { forno1: true }, rel: { tonho: 3 } },
+      { t: 'Fechado! Manda o PIX 💸', money: 80, fx: { respect: -2, popularity: 2 }, set: { forno1: true }, rel: { tonho: 3 } },
       { t: 'Minha imagem não tá à venda.', fx: { respect: 2 }, rel: { tonho: -1 } },
     ],
   },
@@ -64,9 +65,9 @@ export const MESSAGES = [
   { id: 'felipe1', from: 'felipe', day: 3, at: 'day', when: (s) => s.clock.hour > 12, text: 'Opa, aqui é o Felipe da Academia. Tu é o alemão do HB20? Primeira semana é por conta da casa. Mas tem que treinar DE VERDADE, hein!', replies: [{ t: 'Vou ficar monstro 💪', rel: { felipe: 2 }, set: { felipeInvite: true } }, { t: 'Eu já nasci definido.', rel: { felipe: 1 }, fx: { popularity: 1 } }] },
   {
     id: 'forno2', from: 'tonho', day: 3, at: 'night', when: (s) => !!s.flags.forno1,
-    text: 'O outdoor bombou!! 😂 Campanha nova: tu de bigode falso dançando em cima de uma pizza gigante. R$ 200. Vai ser o assunto do verão.',
+    text: 'O outdoor bombou!! 😂 Campanha nova: tu de bigode falso dançando em cima de uma pizza gigante. R$ 130. Vai ser o assunto do verão.',
     replies: [
-      { t: 'Bigode falso? ...Pelo dobro do queijo, topo.', money: 200, fx: { respect: -4, popularity: 4 }, set: { forno2: true }, rel: { tonho: 3 } },
+      { t: 'Bigode falso? ...Pelo dobro do queijo, topo.', money: 130, fx: { respect: -4, popularity: 4 }, set: { forno2: true }, rel: { tonho: 3 } },
       { t: 'Chega de vergonha, Tonho.', fx: { respect: 2 } },
     ],
   },
@@ -75,9 +76,9 @@ export const MESSAGES = [
   { id: 'cesar1', from: 'cesar', day: 4, at: 'day', when: (s) => s.clock.hour > 10, text: 'Bom dia, rapaz. Aqui é o César, da Kombi dos Detergentes, lá no estacionamento da orla norte. O Alisson disse que tu vende até gelo pra pinguim. Tenho uma proposta comercial.', replies: [{ t: 'Negócio é comigo!', rel: { cesar: 2 }, set: { cesarAsked: true } }, { t: 'Detergente? Sério?', rel: { cesar: 0 }, set: { cesarAsked: true } }] },
   {
     id: 'forno3', from: 'tonho', day: 4, at: 'night', when: (s) => !!s.flags.forno2,
-    text: 'ÚLTIMA campanha, prometo: "STEIN COME FORNO E RECOMENDA PRA SUA AVÓ", com tu de fralda. R$ 300.',
+    text: 'ÚLTIMA campanha, prometo: "STEIN COME FORNO E RECOMENDA PRA SUA AVÓ", com tu de fralda. R$ 200.',
     replies: [
-      { t: 'De fralda NÃO. ...R$ 300 mesmo?', money: 300, fx: { respect: -6, popularity: 5 }, set: { forno3: true } },
+      { t: 'De fralda NÃO. ...R$ 200 mesmo?', money: 200, fx: { respect: -6, popularity: 5 }, set: { forno3: true } },
       { t: 'Tonho, eu tenho limites.', fx: { respect: 3 } },
     ],
   },

@@ -243,7 +243,7 @@ async function guitarGame(g, S) {
   const r = await S.game('guitar', { song: 'boina' });
   const q = r?.q || 0;
   for (const n of crowd) g.bubbles.say(n, q > 0.5 ? ['👏👏👏', 'BOINA! BOINA!', 'Mais uma!', '🔥'][crowd.indexOf(n) % 4] : '👏', 2.6, 'good');
-  const cash = Math.round(q * 140);
+  const cash = Math.round(q * 100);
   if (r?.ok) {
     g.cinema.burst(V(P.pos.x, 2, P.pos.z), g.cinema.sparkTex, 14, { size: 0.4, speed: 2 });
     await S.scene([
@@ -583,13 +583,13 @@ export function questAction(g, a, immediate) {
   const who = g.talkingTo;
   switch (a) {
     case 'drink':
-      s.money -= 20;
+      s.money -= 15;
       g.addRel(who, 2);
       g.audio.sfx('coin');
-      if (g.place?.id === 'boate') g.bus.emit('party', { kind: 'drink', who });
+      if (['boate', 'laje'].includes(g.place?.id)) g.bus.emit('party', { kind: 'drink', who });
       return true;
     case 'flirtGood':
-      if (g.place?.id === 'boate') g.bus.emit('party', { kind: 'flirt', who });
+      if (['boate', 'laje'].includes(g.place?.id)) g.bus.emit('party', { kind: 'flirt', who });
       f[dayFlag(g, 'flirt_' + who)] = true;
       g.addRel(who, 3);
       g.applyFx({ charisma: 1 }, true);
@@ -597,7 +597,7 @@ export function questAction(g, a, immediate) {
       if (g.npcs.get(who)) g.cinema.burst(V(g.npcs.get(who).x, 2, g.npcs.get(who).z), g.cinema.heartTex, 5, { size: 0.3, speed: 0.8 });
       return true;
     case 'flirtMeh':
-      if (g.place?.id === 'boate') g.bus.emit('party', { kind: 'flirt', who });
+      if (['boate', 'laje'].includes(g.place?.id)) g.bus.emit('party', { kind: 'flirt', who });
       f[dayFlag(g, 'flirt_' + who)] = true;
       g.addRel(who, s.stats.charisma > 55 ? 2 : -1);
       return true;
@@ -614,6 +614,12 @@ export function questAction(g, a, immediate) {
       g.applyFx({ popularity: f.forno1 ? 2 : 0, charisma: 1 }, true);
       g.audio.sfx('drink');
       g.hud.floater(g.player.headPoint(), '🍕 Pizza de respeito!', '#ffd23f');
+      return true;
+    case 'shop:calohenan':
+      g.shop?.open('loja');
+      return true;
+    case 'shop:provador':
+      g.shop?.open('provador');
       return true;
     case 'buy:haircut':
       s.money -= 40;
@@ -688,6 +694,8 @@ export function questAction(g, a, immediate) {
     return true;
   }
   const q = a.slice(6);
+  // missões que também chegam pelo celular passam pelo sistema de missões (intro, foco, MISSÃO COMPLETA)
+  if (g.missions?.fromDialog(q)) return true;
   const map = { brownie: brownieQuest, pereira: pereiraQuest, luiz: luizQuest, guitar: guitarGame, cesar: cesarQuest, caletti: calettiQuest };
   if (map[q]) {
     S.run((gg, SS) => map[q](gg, SS));
@@ -697,3 +705,6 @@ export function questAction(g, a, immediate) {
 }
 
 export { ROMANCE, LANDMARKS };
+
+/** Roteiros das missões secundárias antigas (usados pelo sistema de missões do celular). */
+export const QUEST_FNS = { brownie: brownieQuest, pereira: pereiraQuest, luiz: luizQuest, guitar: guitarGame, cesar: cesarQuest, caletti: calettiQuest, questDone };

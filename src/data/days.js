@@ -61,6 +61,12 @@ async function chaseWhisky(g, S) {
   let sniffT = 0;
   let cool = 0;
   let caught = false;
+  let hop = 0;
+  let hopFrom = null;
+  let hopTo = null;
+  let stuckT = 0;
+  let lastX = -36.5;
+  let lastZ = 104;
   W.scripted = true;
   W.mode = 'scripted';
   W.setVisible(true);
@@ -110,16 +116,48 @@ async function chaseWhisky(g, S) {
     }
     sprintT -= dt;
     const [tx, tz] = path[i];
+    // pulo por cima de carro/obstáculo quando trava (o Whisky não fica mais preso)
+    if (hop > 0) {
+      hop -= dt;
+      const k = Math.min(1, 1 - hop / 0.65);
+      W.pos.x = hopFrom.x + (hopTo.x - hopFrom.x) * k;
+      W.pos.z = hopFrom.z + (hopTo.z - hopFrom.z) * k;
+      W.pos.y = Math.sin(k * Math.PI) * 1.25;
+      W.forcePose = 'jump';
+      W.heading = Math.atan2(hopTo.x - hopFrom.x, hopTo.z - hopFrom.z);
+      if (hop <= 0) {
+        W.pos.y = 0;
+        W.forcePose = null;
+        g.world.colliders.resolve(W.pos, W.radius);
+      }
+      W.sync();
+      return false;
+    }
     const sp = (sprintT > 0 ? 7.6 : 5.0) * (g.slowmo > 0 ? 0.6 : 1);
     if (!W.moveTo(tx, tz, sp, dt, g.world.colliders) || Math.hypot(tx - W.pos.x, tz - W.pos.z) < 0.8) {
       i++;
+      stuckT = 0;
       if (i % 3 === 0 && i < path.length) sniffT = 1.8;
+    }
+    const step = Math.hypot(W.pos.x - lastX, W.pos.z - lastZ);
+    stuckT = step < sp * dt * 0.3 ? stuckT + dt : 0;
+    lastX = W.pos.x;
+    lastZ = W.pos.z;
+    if (stuckT > 0.45) {
+      stuckT = 0;
+      const d = Math.hypot(tx - W.pos.x, tz - W.pos.z) || 1;
+      const len = Math.min(3.4, d);
+      hop = 0.65;
+      hopFrom = { x: W.pos.x, z: W.pos.z };
+      hopTo = { x: W.pos.x + ((tx - W.pos.x) / d) * len, z: W.pos.z + ((tz - W.pos.z) / d) * len };
+      g.audio.sfx('whoosh');
     }
     return false;
   });
   g.storyInteract.delete('grabWhisky');
   S.quest(id, null);
   W.forcePose = null;
+  W.pos.y = 0;
   return i >= path.length;
 }
 
@@ -442,7 +480,7 @@ async function day3(g, S) {
     if (res === 'win') {
       f.escapeWon = true;
       f.escapeDone = true;
-      S.money(200, 'prêmio da Casa do Medo');
+      S.money(150, 'prêmio da Casa do Medo');
       g.applyFx({ respect: 6, popularity: 4 });
       g.addRel('erik', 3);
       await S.scene([
@@ -595,7 +633,7 @@ async function day5(g, S) {
       ['stein', 'Eu só vim entregar uma camisa e já tô numa novela das nove.'],
     ]);
     f.metGiovani = true;
-    S.money(500, 'entrega do Suminsky');
+    S.money(300, 'entrega do Suminsky');
     g.addRel('giovani', 2);
   }
   S.done('giovani');
@@ -683,7 +721,7 @@ async function day5(g, S) {
       [loser, loser === 'derick' ? 'Tá bom, tá bom! Fecho a Jack Brownies! Vou vender cocada em Torres!' : 'Chega! O litoral é teu, Derick. Eu volto pra Gravataí.'],
       [winner, 'Valeu, alemão. Tu agora é de casa. R$ 300 pela ajuda — e o respeito dos meus.'],
     ]);
-    S.money(300, 'acerto do beco');
+    S.money(200, 'acerto do beco');
     g.applyFx({ respect: 4, popularity: 2 });
     g.addRel(winner, 4);
     g.addRel(loser, -5);

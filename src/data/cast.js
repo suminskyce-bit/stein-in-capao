@@ -15,6 +15,12 @@ export const CAST_SPEAKERS = {
   gacki: { name: 'Gacki', color: '#adb5bd', emoji: '😒' },
   jv: { name: 'JV (equipe JNV)', color: '#48cae4', emoji: '🚣' },
   vigia: { name: 'Seu Dirceu (vigia)', color: '#c9d6df', emoji: '🔦' },
+  cientista: { name: 'Dr. Kranz (cientista maluco)', color: '#7bff6a', emoji: '🧪' },
+  holfaker: { name: 'Holfaker', color: '#ff6b6b', emoji: '🥊' },
+  nestor: { name: 'Seu Nestor (promotor)', color: '#d4af37', emoji: '💰' },
+  capanga: { name: 'Capanga', color: '#adb5bd', emoji: '🕶️' },
+  crianca: { name: 'Criança', color: '#ffd6a5', emoji: '🧒' },
+  atendente: { name: 'Thiago (Calohenan)', color: '#c77dff', emoji: '🟣' },
   suminsky: { name: 'Eduardo Suminsky (CEO)', color: '#2fbf71', emoji: '💼' },
   renan: { name: 'Renan', color: '#ffe066', emoji: '😏' },
   renanBoss: { name: 'RENAN DO PESADELO', color: '#ff3d3d', emoji: '👹' },
@@ -88,6 +94,30 @@ export const CAST = [
     at: () => ({ x: 0, z: 0, h: 0 }),
     phases: [],
     dialog: () => 'jv',
+  },
+  {
+    id: 'cientista',
+    // cientista maluco do esgoto (original): jaleco branco, cabelo grisalho arrepiado, óculos de proteção
+    spec: { person: true, height: 1.7, build: 'slim', skin: '#e9cdb6', hair: { style: 'wavy', color: '#d9d9d9' }, glasses: true, brow: '#bdbdbd', browTilt: 1.4, wrinkles: true, top: 'suit', topColor: '#f1f3f5', bottom: 'pants', bottomColor: '#3a3a3a', seed: 91, smile: 1.6 },
+    at: () => ({ x: 0, z: 0, h: 0 }),
+    phases: [],
+    dialog: () => 'jv',
+  },
+  {
+    id: 'holfaker',
+    // lutador, regata vermelha, cabelo raspado
+    spec: { person: true, height: 1.8, build: 'heavy', skin: '#e9c2a6', hair: { style: 'buzz', color: '#222' }, brow: '#222', top: 'tank', topColor: '#b5121b', bottom: 'shorts', bottomColor: '#111111', seed: 92, smile: 0.6 },
+    at: () => ({ x: -37.8, z: -46.2, h: Math.PI / 2 }),
+    phases: [],
+    dialog: () => 'jv',
+  },
+  {
+    id: 'atendente',
+    // atendente da Calohenan: moreno, tudo roxo
+    spec: { person: true, height: 1.76, skin: '#8a5a3c', hair: { style: 'curlyFade', color: '#111' }, brow: '#111', top: 'polo', topColor: '#7b2cbf', bottom: 'pants', bottomColor: '#3c096c', chain: '#c77dff', seed: 93, smile: 1.4 },
+    at: (d, g) => S(g, 'calohenan', 'atendente', -Math.PI / 2),
+    phases: ALL,
+    dialog: () => 'calohenan',
   },
   {
     id: 'jv',

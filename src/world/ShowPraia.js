@@ -76,7 +76,14 @@ export class ShowPraia {
     x.font = '900 96px "Lilita One", Impact, sans-serif';
     x.fillText('STEIN IN CAPÃO', c.width / 2, 190);
     x.font = '900 52px "Lilita One", Impact, sans-serif';
-    x.fillText('SHOW NA PRAIA • ÚLTIMA NOITE', c.width / 2, 270);
+    // homenagens no telão: alterna entre o título e o que aconteceu na história
+    const f = this.g.state?.flags || {};
+    const msgs = ['SHOW NA PRAIA • ÚLTIMA NOITE'];
+    if (f.jvDone) msgs.push('🕯️ ESSA É PRO JV • EQUIPE JNV');
+    if (f.sewerDone) msgs.push('🐶 WHISKY, O HERÓI DO ESGOTO');
+    if (f.sequestroDone) msgs.push('🧢 ERIK LIVRE • VALEU, STEIN');
+    if (f.investDone) msgs.push('🥊 PEREIRA × HOLFAKER: A REVANCHE LIMPA');
+    x.fillText(msgs[Math.floor(t / 4) % msgs.length], c.width / 2, 270);
   }
 
   buildBeams() {

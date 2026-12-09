@@ -6,6 +6,7 @@ import { MASK } from './Colliders.js';
 import { makeCanvas, toTexture, signTexture, facadeTexture, FACADE_STYLES } from './textures.js';
 import { rng } from '../core/util.js';
 import { buildKombi } from '../entities/kombi.js';
+import { buildNPC, animateRig, NPC_PALETTE } from '../entities/rig.js';
 import { logoTexture, crestTexture, teamPhotoTexture, lovedPhotoTexture } from './brand.js';
 
 export { logoTexture };
@@ -295,18 +296,21 @@ export class Places {
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     g.add(floor);
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.2, d + 1), opts.ceil || this.mats.wallWhite);
-    ceil.position.y = h + 0.1;
-    ceil.castShadow = true;
-    g.add(ceil);
+    if (!opts.open) {
+      const ceil = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.2, d + 1), opts.ceil || this.mats.wallWhite);
+      ceil.position.y = h + 0.1;
+      ceil.castShadow = true;
+      g.add(ceil);
+    }
+    const wh = opts.wallH || h;
     for (const [px, pz, sw, ry] of [
       [w / 2, 0, d, -Math.PI / 2],
       [-w / 2, 0, d, Math.PI / 2],
       [0, d / 2, w, Math.PI],
       [0, -d / 2, w, 0],
     ]) {
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(sw, h), wm);
-      wall.position.set(px, h / 2, pz);
+      const wall = new THREE.Mesh(new THREE.PlaneGeometry(sw, wh), wm);
+      wall.position.set(px, wh / 2, pz);
       wall.rotation.y = ry;
       wall.receiveShadow = true;
       wall.castShadow = true;
@@ -551,6 +555,40 @@ export class Places {
       this.poster(R, -4.97, 2.1, 0, Math.PI / 2, ['JACK', 'BROWNIES', 'o melhor de Capão'], '#3b2416', '#e9c46a', 1.6, 1.8);
       R.box(-4.2, 0.6, -3, 1.2, 1.2, 1, std('#222'));
       R.spots.derick = R.at(-2.6, 0);
+      R.spots.balcao = R.at(-0.6, 0);
+      // crianças brincando na lancheria: correm em volta da mesa e comem brownie
+      const kr = rng(55);
+      const kids = [];
+      const P2 = NPC_PALETTE;
+      for (let k = 0; k < 4; k++) {
+        const rig = buildNPC({ height: 1.0 + kr() * 0.28, skin: P2.SKINS[Math.floor(kr() * P2.SKINS.length)], shirt: ['#ffd23f', '#ff5d8f', '#3a86ff', '#80ed99'][k], bottom: '#1d3557', hair: P2.HAIRS[Math.floor(kr() * P2.HAIRS.length)], hairStyle: k % 2 ? 'ponytail' : 'short', style: 'tee', build: 'slim', female: k % 2 === 1 });
+        rig.root.traverse((o) => o.isMesh && (o.castShadow = false));
+        R.g.add(rig.root);
+        kids.push({ rig, a: (k / 4) * Math.PI * 2, sit: k === 3 });
+      }
+      const table = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.7, 16), std('#8a5a3a'));
+      R.add(table, 2.2, 0.35, 0);
+      R.cols.push(this.col.addCircle(R.ox + 2.2, R.oz, 0.65, MASK.ALL));
+      let lastT = 0;
+      this.anim.push((t) => {
+        if (!R.g.visible) return;
+        const dt = Math.min(0.05, Math.max(0, t - lastT));
+        lastT = t;
+        for (const c of kids) {
+          if (c.sit) {
+            c.rig.root.position.set(2.2, 0, 1.05);
+            c.rig.root.rotation.y = Math.PI;
+            animateRig(c.rig, dt, { pose: Math.sin(t * 0.7) > 0.5 ? 'drink' : 'sit', seat: 0.4 });
+            continue;
+          }
+          c.a += dt * 1.3;
+          const x = 2.2 + Math.cos(c.a) * 1.6;
+          const z = Math.sin(c.a) * 1.6;
+          c.rig.root.position.set(x, 0, z);
+          c.rig.root.rotation.y = -c.a;
+          animateRig(c.rig, dt, { pose: 'run', speed: 3 });
+        }
+      });
     }
     // ===================== FORNO PIZZAS
     {
@@ -642,11 +680,36 @@ export class Places {
         if (this.rooms.boate?.g.visible) m2.setHSL((t * 0.3) % 1, 1, 0.6);
       });
       const m2 = this.light2.color;
+      this.partyCrowd(R, 22, 4242, [[-1.2, 5.2, -4.6, 4.6], [-5.5, 7, 4.2, 6.2]]);
+      this.loadDeco(R, 'festa.glb', 'Pista');
       R.spots.bar = R.at(-7.4, 0);
+      R.spots.escada = R.at(8.6, 5.6);
+      R.spots.drink = R.at(-7.6, -1.6);
       R.spots.renan = R.at(-7.6, 2.6);
       R.spots.pista = R.at(2, 0);
       R.spots.girls = [R.at(-7.2, -2.2), R.at(3, 2.6), R.at(1, -2.4)];
       R.spots.dj = R.at(5, -5.2);
+    }
+    // ===================== LAJE (terraço da festa, céu aberto, vista pro mar)
+    {
+      const R = this.room('laje', 40, 18, 12, 3.0, { floor: std('#9a8f84', { roughness: 0.9 }), wall: std('#d8cfc4'), lightColor: '#ffcf8a', lightI: 40, open: true, wallH: 1.1, music: 0, lights: [[0, 2.8, 0], [-5, 2.8, 2]] });
+      this.partyCrowd(R, 14, 777, [[-6, 2, -4.5, 4.5], [3, 7, -4, -1]]);
+      this.loadDeco(R, 'festa.glb', 'Laje');
+      // varal de lâmpadas
+      const bulbs = [];
+      for (let k = 0; k < 18; k++) {
+        const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffcf6a', emissiveIntensity: 2 }));
+        R.add(b, -8 + k * 0.95, 2.6 - Math.sin((k / 17) * Math.PI) * 0.4, 0);
+        bulbs.push(b);
+      }
+      this.anim.push((t) => {
+        if (!R.g.visible) return;
+        bulbs.forEach((b, k) => (b.material.emissiveIntensity = 1.6 + Math.sin(t * 3 + k) * 0.6));
+      });
+      R.spots.escada = R.at(7.6, -4.6);
+      R.spots.drink = R.at(-7.4, -3.6);
+      R.spots.girls = [R.at(-3.5, 3.6), R.at(1.5, 3.4), R.at(4.6, 2.2)];
+      R.dimHemi = null;
     }
     // ===================== DELEGACIA (cela)
     {
@@ -657,6 +720,42 @@ export class Places {
       R.spots.cell = R.at(-3, 0);
       R.spots.guard = R.at(2, 0);
       R.spawn = { x: R.ox - 3, z: R.oz, h: Math.PI / 2 };
+    }
+    {
+      // CALOHENAN: loja de roupas roxa (móveis, araras, provadores e letreiro modelados no Blender: tools/blender/calohenan.py)
+      const R = this.room('calohenan', i++, 14, 10, 3.6, { floor: std('#2a2233', { roughness: 0.35, metalness: 0.1 }), wall: std('#efe6f7'), lightColor: '#f3e6ff', lightI: 70, lights: [[3, 3.3, 0], [-3, 3.3, 0]] });
+      if (typeof window !== 'undefined') {
+        const ld = new GLTFLoader();
+        ld.setMeshoptDecoder(MeshoptDecoder);
+        ld.loadAsync('models/calohenan.glb')
+          .then((gl) => {
+            R.g.add(gl.scene); // filhos do grupo da sala usam coordenadas locais
+            gl.scene.traverse((o) => {
+              if (o.isMesh) o.castShadow = o.receiveShadow = true;
+            });
+          })
+          .catch((e) => console.warn('[calohenan] modelo não carregou', e?.message));
+      }
+      const neon = new THREE.PointLight('#c77dff', 18, 9, 1.6);
+      neon.position.set(-6.2, 2.6, 0);
+      R.g.add(neon);
+      const c = (x0, x1, z0, z1, cam = false) => {
+        R.cols.push(this.col.addBox(R.ox + (x0 + x1) / 2, R.oz + (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, MASK.ALL, 'movel'));
+        if (cam) R.camWalls.push({ minX: R.ox + x0, maxX: R.ox + x1, minZ: R.oz + z0, maxZ: R.oz + z1 });
+      };
+      c(-6.9, -5.3, -1.6, 1.6); // balcão do caixa
+      c(-3.4, 2.6, -3.0, -2.4); // araras
+      c(-3.4, 2.6, 2.4, 3.0);
+      c(-1.2, 0.8, -0.6, 0.6); // mesa de acessórios
+      c(4.6, 6.9, 3.0, 4.9, true); // provadores
+      c(4.6, 6.9, -4.9, -3.0, true);
+      c(-6.9, 4.4, 4.5, 4.95, true); // paredes de exposição
+      c(-6.9, 4.4, -4.95, -4.5, true);
+      R.spots.atendente = R.at(-4.6, 0);
+      R.spots.provador = R.at(5.2, 2.2);
+      R.spots.espelho = R.at(3.6, -3.6);
+      R.spawn = { x: R.ox + 5.8, z: R.oz, h: -Math.PI / 2 };
+      R.shop = true;
     }
     {
       // loja rival de camisas (missão do Giovani): móveis modelados no Blender (tools/blender/loja_rival.py)
@@ -716,7 +815,7 @@ export class Places {
     this.light.position.set(R.ox + a[0], a[1], R.oz + a[2]);
     this.light2.position.set(R.ox + b[0], b[1], R.oz + b[2]);
     this.light.color.set(R.lightColor);
-    this.light2.color.set(R.id === 'boate' ? '#ff3df2' : R.lightColor);
+    this.light2.color.set(R.id === 'boate' ? '#ff3df2' : R.id === 'laje' ? '#ffb26b' : R.lightColor);
     this.light.intensity = R.lightI;
     this.light2.intensity = R.lights[1] ? R.lightI * 0.8 : 0;
     this.light.distance = Math.max(R.w, R.d) * 1.6;
@@ -738,7 +837,65 @@ export class Places {
   }
 
   update(dt, t) {
-    for (const f of this.anim) f(t);
+    for (const f of this.anim) f(t, dt);
+  }
+
+  /** Público da festa: gente dançando e conversando (só anima quando a sala está visível). */
+  partyCrowd(R, n, seed, areas) {
+    const r = rng(seed);
+    const P = NPC_PALETTE;
+    const SH = ['#e63946', '#ffb703', '#2a9d8f', '#3a86ff', '#ffffff', '#111111', '#ff5d8f', '#80ed99', '#9b5de5', '#c77dff'];
+    const list = [];
+    for (let k = 0; k < n; k++) {
+      const female = r() < 0.55;
+      const rig = buildNPC({
+        height: (female ? 1.58 : 1.68) + r() * 0.2,
+        skin: P.SKINS[Math.floor(r() * P.SKINS.length)],
+        shirt: SH[Math.floor(r() * SH.length)],
+        bottom: ['#1d3557', '#222222', '#6c757d', '#2b2d42'][Math.floor(r() * 4)],
+        hair: P.HAIRS[Math.floor(r() * P.HAIRS.length)],
+        hairStyle: female ? ['long', 'ponytail', 'bun'][Math.floor(r() * 3)] : ['short', 'short', 'bald'][Math.floor(r() * 3)],
+        style: female ? ['tank', 'dress', 'tee'][Math.floor(r() * 3)] : ['tee', 'tank', 'tee'][Math.floor(r() * 3)],
+        glasses: r() < 0.15,
+        build: ['slim', 'avg', 'avg', 'heavy'][Math.floor(r() * 4)],
+        female,
+      });
+      const a = areas[k % areas.length];
+      const x = a[0] + r() * (a[1] - a[0]);
+      const z = a[2] + r() * (a[3] - a[2]);
+      rig.root.position.set(x, 0, z);
+      rig.root.rotation.y = r() * Math.PI * 2;
+      rig.root.traverse((o) => o.isMesh && (o.castShadow = false));
+      R.g.add(rig.root);
+      list.push({ rig, pose: k % areas.length === 0 ? 'dance' : r() < 0.5 ? 'talk' : 'drink', ph: r() * 6 });
+      R.cols.push(this.col.addCircle ? this.col.addCircle(R.ox + x, R.oz + z, 0.3, MASK.ALL) : this.col.addBox(R.ox + x, R.oz + z, 0.25, 0.25, 0, MASK.ALL, 'pessoa'));
+    }
+    R.crowd = list;
+    let last = 0;
+    this.anim.push((t) => {
+      if (!R.g.visible) return;
+      const dt = Math.min(0.05, Math.max(0, t - last));
+      last = t;
+      for (const c of list) animateRig(c.rig, dt, { pose: c.pose, beat: true, speed: 0 });
+    });
+  }
+
+  /** Decoração modelada no Blender (um .glb com um nó por sala). */
+  loadDeco(R, file, node) {
+    if (typeof window === 'undefined') return;
+    const ld = new GLTFLoader();
+    ld.setMeshoptDecoder(MeshoptDecoder);
+    this.decoCache ||= {};
+    this.decoCache[file] ||= ld.loadAsync('models/' + file);
+    this.decoCache[file]
+      .then((gl) => {
+        const n = gl.scene.getObjectByName(node);
+        if (!n) return;
+        const c = n.clone();
+        c.position.set(0, 0, 0);
+        R.g.add(c);
+      })
+      .catch((e) => console.warn('[deco]', file, e?.message));
   }
 }
 

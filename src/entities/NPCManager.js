@@ -497,6 +497,11 @@ export class NPCManager {
       const want = Math.atan2(player.x - n.x, player.z - n.z);
       look = Math.max(-1, Math.min(1, angleDiff(n.heading, want)));
     }
+    // linguagem corporal das conversas (IA social): ri, se anima, revira os olhos...
+    if (n.bodyT > 0) {
+      n.bodyT -= dt;
+      pose = n.body;
+    }
     n.pose = pose;
     animateRig(n.rig, dt, { pose, speed: n.speed, beat: beat + n.x * 0.01, look, seat: n.home?.seat ?? n.spot?.seat, mouth: n.talking ? 1 : 0 });
     this.sync(n);

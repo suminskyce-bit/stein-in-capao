@@ -23,7 +23,9 @@ export class HUD {
         <div class="ph-title">Chegada em Capão</div>
         <div class="ph-objs"></div>
         <div class="ph-quests"></div>
+        <div class="ph-mission hidden"></div>
       </div>
+      <div class="mission-card hidden"><small></small><b></b><span></span></div>
       <div class="hud-top">
         <span class="ht ht-money">💸 R$ 250</span>
         <span class="ht ht-hp">❤️ 100</span>
@@ -67,6 +69,8 @@ export class HUD {
     this.phTitle = this.q('.ph-title');
     this.objs = this.q('.ph-objs');
     this.questsEl = this.q('.ph-quests');
+    this.misEl = this.q('.ph-mission');
+    this.cardEl = this.q('.mission-card');
     this.tMoney = this.q('.ht-money');
     this.tHp = this.q('.ht-hp');
     this.tIns = this.q('.ht-ins');
@@ -278,6 +282,14 @@ export class HUD {
     const g = this.game;
     const s = g.state;
     if (!s) return;
+    // nos capítulos de ação a HUD normal some (o capítulo tem barras próprias)
+    const chap = g.mode === 'chapter' || !!g.chapter;
+    if (chap !== this.chapMode || (chap && !!g.chapter?.offMap) !== this.chapOff) {
+      this.chapMode = chap;
+      this.chapOff = chap && !!g.chapter?.offMap;
+      this.root.classList.toggle('chapter-mode', chap);
+      this.root.classList.toggle('chapter-off', this.chapOff);
+    }
     // fase
     const def = g.phases.def;
     if (def) {
@@ -285,7 +297,9 @@ export class HUD {
       const hr = s.clock?.hour ?? 8;
       this.phClock.textContent = (hr >= 19.5 ? '🌙 ' : '🕒 ') + fmtHour(hr);
       this.phClock.classList.toggle('late', hr >= 25);
-      this.phTitle.textContent = def.title;
+      const ft = g.missions?.focus();
+      const tt = ft ? ft.m.icon + ' ' + ft.m.title : def.title;
+      if (this.phTitle.textContent !== tt) this.phTitle.textContent = tt;
       const list = g.phases.list();
       const key = JSON.stringify(list.map((o) => [o.text, o.done, o.active]));
       if (key !== this.lastObjKey) {
@@ -295,6 +309,20 @@ export class HUD {
           .join('');
       }
     }
+    // missão principal em foco: a lateral mostra só ela
+    const foc = g.missions?.focus();
+    const fk = foc ? foc.m.id + '|' + foc.step + '|' + (g.chapObjective || '') : '';
+    if (fk !== this.lastFocus) {
+      this.lastFocus = fk;
+      this.objs.classList.toggle('hidden', !!foc);
+      this.questsEl.classList.toggle('hidden', !!foc);
+      this.misEl.classList.toggle('hidden', !foc);
+      if (foc) {
+        this.phTitle.textContent = foc.m.icon + ' ' + foc.m.title;
+        this.misEl.innerHTML = `<div class="mis-kicker">${foc.m.main ? '★ MISSÃO PRINCIPAL' : 'MISSÃO'}</div><div class="obj active"><span class="box"></span><span>${g.chapObjective || foc.step}</span></div>`;
+      } else this.lastObjKey = null;
+    }
+    if (foc) return this.updateTopBar(g, s, dt);
     // missões secundárias ativas
     const qs = [...g.story.quests.values()];
     const qk = qs.map((q) => q.icon + q.title + q.step).join('|') + (g.dayMainDone ? '!' : '');
@@ -302,10 +330,14 @@ export class HUD {
       this.lastQ = qk;
       this.questsEl.innerHTML = (g.dayMainDone ? '<div class="obj done"><span class="box">✓</span><span>Missão do dia completa! Curta até as 2h ou durma no carro.</span></div>' : '') + qs.map((q) => `<div class="qline"><b>${q.icon}</b><span><strong>${q.title}</strong><small>${q.step}</small></span></div>`).join('');
     }
+    this.updateTopBar(g, s, dt);
+  }
+
+  updateTopBar(g, s, dt) {
     // barra de topo: dinheiro, vida, insolação, procurado, especial, personagem, celular
     const set = (e, t) => e.textContent !== t && (e.textContent = t);
     set(this.tMoney, `💸 R$ ${Math.round(s.money)}`);
-    set(this.tHp, `❤️ ${Math.round(s.hp ?? 100)}`);
+    set(this.tHp, `❤️ ${Math.round(s.hp ?? 100)}  🏃 ${Math.round(s.stamina ?? 100)}${s.brownieT > 0 ? '🍫' : ''}`);
     this.tHp.classList.toggle('low', (s.hp ?? 100) < 35);
     set(this.tIns, `🥵 ${s.sun.faints}/3`);
     this.tIns.classList.toggle('low', s.sun.faints >= 2);
@@ -405,6 +437,17 @@ export class HUD {
   clearAlert() {
     this.alertT = 0;
     this.alertEl.classList.add('hidden');
+  }
+
+  /** Cartão grande de missão (início, falha e "MISSÃO COMPLETA"). */
+  missionCard(kicker, title, sub = '', kind = 'start') {
+    const c = this.cardEl;
+    c.className = 'mission-card ' + kind;
+    c.querySelector('small').textContent = kicker;
+    c.querySelector('b').textContent = title;
+    c.querySelector('span').textContent = sub;
+    clearTimeout(this.cardT);
+    this.cardT = setTimeout(() => c.classList.add('hidden'), kind === 'done' ? 4200 : 3000);
   }
 
   toast(icon, title, name) {
