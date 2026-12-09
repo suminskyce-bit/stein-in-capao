@@ -126,7 +126,7 @@ export class Social {
     else fala.push(R(['Oi de novo, alemão!', 'E aí, Stein?']));
     if (feitos.length && Math.random() < 0.7) fala.push(R(feitos));
     else if (look && Math.random() < 0.6) fala.push(look);
-    if (g.state.flags.renanMessUp && id !== 'duda' && Math.random() < 0.4) fala.push('Aquele lance do Renan... deixa pra lá. Tu não tem culpa do que ele faz.');
+    if (g.state.flags.renanDealDone && id !== 'duda' && Math.random() < 0.4) fala.push('Aquele lance do Renan... deixa pra lá. Tu não tem culpa do que ele faz.');
     return fala.join(' ');
   }
 

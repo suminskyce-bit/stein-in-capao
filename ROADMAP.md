@@ -26,6 +26,9 @@ Legenda: ✅ feito e testado no jogo · 🟡 feito em versão funcional (falta p
   conversaram, do que gostaram, como acabou a última conversa, o que o Stein fez na cidade), humor,
   linguagem corporal, conversa em 3 rodadas (pergunta, piada, elogio, flerte, convite...), rejeição, número no
   celular e mensagens nos dias seguintes (continua depois do episódio do Renan)
+- ✅ Memória dos personagens importantes (`systems/NpcMemory.js`): Pereira, Holfaker, Suminsky, Ronaldão, César,
+  Alisson, Caletti, Luiz, Derick, Giovani, Alexander, Gacki, Renan e Felipe comentam o que lembram quando o
+  Stein passa perto, com tom conforme o vínculo (só sobre o que já aconteceu)
 - ✅ Ragdoll simplificado (`systems/Ragdoll.js`): queda com gravidade, membros em mola com limites e levantada suave
 - ✅ Fôlego (stamina) do Stein ao correr, na barra de cima (🏃)
 

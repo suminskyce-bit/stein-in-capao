@@ -41,6 +41,7 @@ import { Specials } from '../systems/Specials.js';
 import { Missions } from '../systems/Missions.js';
 import { Social } from '../systems/Social.js';
 import { Ragdoll } from '../systems/Ragdoll.js';
+import { NpcMemory } from '../systems/NpcMemory.js';
 import { DIALOGUES as DLG } from '../data/dialogues.js';
 import { Wardrobe } from '../systems/Wardrobe.js';
 import { ShopUI } from '../ui/Shop.js';
@@ -261,6 +262,7 @@ export class Game {
     this.wardrobe = new Wardrobe(this);
     this.social = new Social(this);
     this.ragdoll = new Ragdoll(this);
+    this.npcMemory = new NpcMemory(this);
     this.shop = new ShopUI(this.uiRoot, this);
     this.switcher = new Switcher(this);
     this.comp.placeJhonny();
@@ -1899,6 +1901,7 @@ export class Game {
     if (this.missionTick <= 0) {
       this.missionTick = 0.5;
       this.missions.tick();
+      this.npcMemory.tick();
     }
     if (input.hit('KeyJ')) {
       this.mode = 'paused';
